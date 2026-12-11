@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    
+
+    <title>Retiring an EKS Cluster Built for One Service: Moving to ECS Fargate | somaz</title>
+    <meta name="description" content="An EKS Auto Mode cluster that existed to run one internal service, replaced by a Terraform-owned ECS Fargate service. The DNS-only zero-downtime cutover, CI ...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="ecs, fargate, eks, migration, terraform, zero-downtime, alb, auto-mode, cross-account, eventbridge, aws">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Retiring an EKS Cluster Built for One Service: Moving to ECS Fargate | somaz">
+    <meta name="twitter:description" content="An EKS Auto Mode cluster that existed to run one internal service, replaced by a Terraform-owned ECS Fargate service. The DNS-only zero-downtime cutover, CI ...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1794459711/aws-eks-to-ecs-fargate-migration_nepqyc.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/aws/aws-eks-to-ecs-fargate-migration/">
+    <meta property="og:title" content="Retiring an EKS Cluster Built for One Service: Moving to ECS Fargate | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1794459711/aws-eks-to-ecs-fargate-migration_nepqyc.png">
+    <meta property="og:description" content="An EKS Auto Mode cluster that existed to run one internal service, replaced by a Terraform-owned ECS Fargate service. The DNS-only zero-downtime cutover, CI ...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-11-25T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/aws/aws-eks-to-ecs-fargate-migration/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-11-25T00:00:00+00:00">
+                            
+
+
+November 25, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>31 min to read</span>
+                </p>
+                <h1 class="post-title">Retiring an EKS Cluster Built for One Service: Moving to ECS Fargate</h1>
+                <p class="post-subtitle">Moving a single internal service off an EKS Auto Mode cluster onto a Terraform-owned ECS Fargate service, switching traffic by DNS alone, and tearing down the cluster and its cross-account ArgoCD wiring in order</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794459711/aws-eks-to-ecs-fargate-migration_nepqyc.png" alt="Retiring an EKS Cluster Built for One Service: Moving to ECS Fargate" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<p>A test account had an EKS Auto Mode cluster. Everything it ran was one internal service that relays between the game servers and an external account server: one Deployment, one pod. That one pod still came with a control plane, add-ons, a Karpenter NodePool, and the cross-account wiring that let the prod account’s ArgoCD deploy into the cluster: an IAM role, that role’s Access Entry, a Pod Identity permission on the prod ArgoCD, an ArgoCD cluster Secret and RBAC.</p>
+
+<p>This post records retiring that cluster on 2026-11-12. The internal service moved to an ECS Fargate service built with Terraform, traffic switched over with zero downtime by moving nothing but DNS records, and the cluster came down safely. What follows is the order of those steps and the mistakes made along the way.</p>
+
+<p>The general question of choosing between Lambda, ECS and EKS is covered in <a href="/category/aws/aws-container-strategy/">AWS Container Strategy - Lambda vs ECS vs EKS</a>, and the EKS compute modes in <a href="/category/aws/eks-compute-modes-fargate-nodegroup-karpenter-automode/">EKS Compute Modes: Fargate, Managed Node Groups, Karpenter, and Auto Mode</a>, so neither is repeated here. This post is about the numbers measured during a real migration, the order the steps had to run in, and the mistakes made and nearly made.</p>
+
+<p><br /></p>
+
+<h2 id="1-one-cluster-for-one-service">1. One Cluster for One Service</h2>
+
+<h3 id="the-cluster-before-the-cutover">The cluster before the cutover</h3>
+
+<div class="info-box info-box-default-not-check">
+  <strong>What the cluster consisted of right before the migration</strong>
+  <ul>
+    <li><strong>Workload</strong>: one Deployment of the internal service, one pod (requests: 50m CPU, 128Mi memory)</li>
+    <li><strong>Cluster</strong>: an EKS Auto Mode control plane, the built-in <code>system</code> node pool, and a Karpenter NodePool for workloads</li>
+    <li><strong>Add-ons</strong>: <code>metrics-server</code> and <code>amazon-cloudwatch-observability</code> (Container Insights)</li>
+    <li><strong>Entry point</strong>: an internal ALB that Auto Mode's load balancing capability created from an Ingress</li>
+    <li><strong>Deployment</strong>: the prod account's ArgoCD managed the test account cluster as a remote destination, which took a test account IAM role, that role's Access Entry, a Pod Identity permission on the prod ArgoCD, an ArgoCD cluster Secret and RBAC settings, all interlocked</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<p>Cost Explorer put October 2026 at about $250 for the month: the control plane, the Auto Mode management fee, two nodes and their volumes, and Container Insights. Container Insights alone cost about $16 for that single pod. Running the same service as one Fargate task (0.25 vCPU, 512MiB) and keeping an ALB comes to about $28 a month at November 2026 list prices.</p>
+
+<h3 id="why-ecs-fargate">Why ECS Fargate</h3>
+
+<p>A single EC2 instance behind the same ALB would have cost about the same as Fargate. It would also have lost rolling deployments: stopping the old version only after the new one passes its health checks would have had to be built by hand, so that option was ruled out.</p>
+
+<p>Moving to ECS Fargate removes the whole cluster layer that existed for one service. It also means Terraform now owns the ALB that the Ingress controller used to create. That second change is what made the DNS cutover later in this post simple.</p>
+
+<p><br /></p>
+
+<h2 id="2-moving-what-the-ingress-did-into-terraform-resources">2. Moving What the Ingress Did into Terraform Resources</h2>
+
+<h3 id="an-internal-alb-with-host-based-listener-rules">An internal ALB with host-based listener rules</h3>
+
+<p>The internal service takes requests for four host names (two environments, dev and qa, times a game server and an admin server) in one process, and picks the destination from the Host header. The listener behaviour from the Ingress days, HTTP on :80 only, a default 404 response, and forwarding only for registered hosts, was carried over as Terraform resources.</p>
+
+<div class="language-hcl highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">variable</span> <span class="s2">"alb_ingress_cidrs"</span> <span class="p">{</span>
+  <span class="nx">description</span> <span class="o">=</span> <span class="s2">"Source ranges allowed to reach ALB :80. Private ranges only"</span>
+  <span class="nx">type</span>        <span class="o">=</span> <span class="nx">list</span><span class="p">(</span><span class="nx">string</span><span class="p">)</span>
+
+  <span class="nx">validation</span> <span class="p">{</span>
+    <span class="nx">condition</span> <span class="o">=</span> <span class="nx">alltrue</span><span class="p">([</span><span class="nx">for</span> <span class="nx">c</span> <span class="nx">in</span> <span class="nx">var</span><span class="p">.</span><span class="nx">alb_ingress_cidrs</span> <span class="o">:</span>
+    <span class="nx">can</span><span class="p">(</span><span class="nx">regex</span><span class="p">(</span><span class="s2">"^(10</span><span class="err">\\</span><span class="s2">.|192</span><span class="err">\\</span><span class="s2">.168</span><span class="err">\\</span><span class="s2">.|172</span><span class="err">\\</span><span class="s2">.(1[6-9]|2[0-9]|3[01])</span><span class="err">\\</span><span class="s2">.)"</span><span class="p">,</span> <span class="nx">c</span><span class="p">))])</span>
+    <span class="nx">error_message</span> <span class="o">=</span> <span class="s2">"Private ranges only; if a public source seems necessary, the ALB scheme is what is wrong."</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+
+<span class="nx">resource</span> <span class="s2">"aws_lb"</span> <span class="s2">"internal"</span> <span class="p">{</span>
+  <span class="nx">name</span>                       <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">alb_name</span>
+  <span class="nx">internal</span>                   <span class="o">=</span> <span class="kc">true</span>
+  <span class="nx">load_balancer_type</span>         <span class="o">=</span> <span class="s2">"application"</span>
+  <span class="nx">subnets</span>                    <span class="o">=</span> <span class="nx">data</span><span class="p">.</span><span class="nx">aws_subnets</span><span class="p">.</span><span class="nx">private</span><span class="p">.</span><span class="nx">ids</span>
+  <span class="nx">security_groups</span>            <span class="o">=</span> <span class="p">[</span><span class="nx">aws_security_group</span><span class="p">.</span><span class="nx">alb</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span>
+  <span class="nx">drop_invalid_header_fields</span> <span class="o">=</span> <span class="kc">true</span>
+<span class="p">}</span>
+
+<span class="nx">resource</span> <span class="s2">"aws_lb_target_group"</span> <span class="s2">"internal"</span> <span class="p">{</span>
+  <span class="nx">name</span>        <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">alb_name</span>
+  <span class="nx">port</span>        <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">container_port</span>
+  <span class="nx">protocol</span>    <span class="o">=</span> <span class="s2">"HTTP"</span>
+  <span class="nx">target_type</span> <span class="o">=</span> <span class="s2">"ip"</span> <span class="c1"># awsvpc tasks register by IP</span>
+  <span class="nx">vpc_id</span>      <span class="o">=</span> <span class="nx">data</span><span class="p">.</span><span class="nx">aws_vpc</span><span class="p">.</span><span class="nx">main</span><span class="p">.</span><span class="nx">id</span>
+
+  <span class="nx">deregistration_delay</span> <span class="o">=</span> <span class="mi">30</span>
+
+  <span class="nx">health_check</span> <span class="p">{</span>
+    <span class="nx">path</span>                <span class="o">=</span> <span class="s2">"/health"</span>
+    <span class="nx">matcher</span>             <span class="o">=</span> <span class="s2">"200"</span>
+    <span class="nx">interval</span>            <span class="o">=</span> <span class="mi">15</span>
+    <span class="nx">timeout</span>             <span class="o">=</span> <span class="mi">5</span>
+    <span class="nx">healthy_threshold</span>   <span class="o">=</span> <span class="mi">2</span>
+    <span class="nx">unhealthy_threshold</span> <span class="o">=</span> <span class="mi">2</span>
+  <span class="err">}</span>
+<span class="p">}</span>
+
+<span class="nx">resource</span> <span class="s2">"aws_lb_listener"</span> <span class="s2">"http"</span> <span class="p">{</span>
+  <span class="nx">load_balancer_arn</span> <span class="o">=</span> <span class="nx">aws_lb</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">arn</span>
+  <span class="nx">port</span>              <span class="o">=</span> <span class="mi">80</span>
+  <span class="nx">protocol</span>          <span class="o">=</span> <span class="s2">"HTTP"</span>
+
+  <span class="nx">default_action</span> <span class="p">{</span>
+    <span class="nx">type</span> <span class="o">=</span> <span class="s2">"fixed-response"</span>
+    <span class="nx">fixed_response</span> <span class="p">{</span>
+      <span class="nx">content_type</span> <span class="o">=</span> <span class="s2">"text/plain"</span>
+      <span class="nx">status_code</span>  <span class="o">=</span> <span class="s2">"404"</span>
+    <span class="p">}</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+
+<span class="nx">resource</span> <span class="s2">"aws_lb_listener_rule"</span> <span class="s2">"hosts"</span> <span class="p">{</span>
+  <span class="nx">listener_arn</span> <span class="o">=</span> <span class="nx">aws_lb_listener</span><span class="p">.</span><span class="nx">http</span><span class="p">.</span><span class="nx">arn</span>
+  <span class="nx">priority</span>     <span class="o">=</span> <span class="mi">1</span>
+
+  <span class="nx">action</span> <span class="p">{</span>
+    <span class="nx">type</span>             <span class="o">=</span> <span class="s2">"forward"</span>
+    <span class="nx">target_group_arn</span> <span class="o">=</span> <span class="nx">aws_lb_target_group</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">arn</span>
+  <span class="p">}</span>
+
+  <span class="nx">condition</span> <span class="p">{</span>
+    <span class="nx">host_header</span> <span class="p">{</span>
+      <span class="nx">values</span> <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">internal_hosts</span> <span class="c1"># ["internal-dev-game.example.com", "internal-dev-admin.example.com", "internal-qa-game.example.com", "internal-qa-admin.example.com"]</span>
+    <span class="p">}</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>The security group admits inbound traffic only from the private ranges in <code class="language-plaintext highlighter-rouge">alb_ingress_cidrs</code>. Callers arrive over VPC peering and an on-premises VPN tunnel, so a public range is never needed. The <code class="language-plaintext highlighter-rouge">validation</code> therefore rejects any CIDR that does not start with a private prefix (<code class="language-plaintext highlighter-rouge">10.</code>, <code class="language-plaintext highlighter-rouge">172.16-31.</code>, <code class="language-plaintext highlighter-rouge">192.168.</code>). It does not check the prefix length, so a value such as <code class="language-plaintext highlighter-rouge">10.0.0.0/7</code>, which also covers public space, still passes. If someone feels they need to add a public IP, what is wrong is the ALB’s scheme, not the CIDR list.</p>
+
+<p>Adding one host means changing three places together:</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <tr>
+      <th>Place</th>
+      <th>If the host is missing there</th>
+    </tr>
+    <tr>
+      <td>The listener rule's <code>internal_hosts</code></td>
+      <td>The ALB answers 404</td>
+    </tr>
+    <tr>
+      <td>The host setting in the container's environment variables</td>
+      <td>The app answers 421</td>
+    </tr>
+    <tr>
+      <td>The Route 53 ALIAS record</td>
+      <td>Name resolution fails</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The first two live in the same stack, so a Terraform <code class="language-plaintext highlighter-rouge">check</code> block makes the plan warn when they drift apart.</p>
+
+<div class="language-hcl highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">check</span> <span class="s2">"hosts_match_app_config"</span> <span class="p">{</span>
+  <span class="nx">assert</span> <span class="p">{</span>
+    <span class="nx">condition</span> <span class="o">=</span> <span class="nx">toset</span><span class="p">(</span><span class="nx">var</span><span class="p">.</span><span class="nx">internal_hosts</span><span class="p">)</span> <span class="p">==</span> <span class="nx">toset</span><span class="p">([</span>
+      <span class="nx">for</span> <span class="nx">k</span><span class="p">,</span> <span class="nx">v</span> <span class="nx">in</span> <span class="nx">var</span><span class="p">.</span><span class="nx">internal_environment</span> <span class="o">:</span> <span class="nx">v</span> <span class="nx">if</span> <span class="nx">endswith</span><span class="p">(</span><span class="nx">k</span><span class="p">,</span> <span class="s2">"_SERVER_HOST"</span><span class="p">)</span>
+    <span class="p">])</span>
+    <span class="nx">error_message</span> <span class="o">=</span> <span class="s2">"internal_hosts must equal the *_SERVER_HOST values in internal_environment (the app answers 421 otherwise)."</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<h3 id="rolling-deployments-and-the-circuit-breaker">Rolling deployments and the circuit breaker</h3>
+
+<p>The ECS service is set up for a rolling deployment that never drops capacity. Old tasks are drained only after a new task passes the ALB health check, and a revision that never becomes healthy is rolled back to the previous revision by the circuit breaker.</p>
+
+<div class="language-hcl highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">resource</span> <span class="s2">"aws_ecs_service"</span> <span class="s2">"internal"</span> <span class="p">{</span>
+  <span class="nx">name</span>            <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">service_name</span>
+  <span class="nx">cluster</span>         <span class="o">=</span> <span class="nx">aws_ecs_cluster</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">id</span>
+  <span class="nx">task_definition</span> <span class="o">=</span> <span class="nx">aws_ecs_task_definition</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">arn</span>
+  <span class="nx">desired_count</span>   <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">desired_count</span>
+  <span class="nx">launch_type</span>     <span class="o">=</span> <span class="s2">"FARGATE"</span>
+
+  <span class="nx">deployment_minimum_healthy_percent</span> <span class="o">=</span> <span class="mi">100</span>
+  <span class="nx">deployment_maximum_percent</span>         <span class="o">=</span> <span class="mi">200</span>
+  <span class="nx">health_check_grace_period_seconds</span>  <span class="o">=</span> <span class="mi">30</span>
+
+  <span class="nx">deployment_circuit_breaker</span> <span class="p">{</span>
+    <span class="nx">enable</span>   <span class="o">=</span> <span class="kc">true</span>
+    <span class="nx">rollback</span> <span class="o">=</span> <span class="kc">true</span>
+  <span class="p">}</span>
+
+  <span class="nx">network_configuration</span> <span class="p">{</span>
+    <span class="nx">subnets</span>          <span class="o">=</span> <span class="nx">data</span><span class="p">.</span><span class="nx">aws_subnets</span><span class="p">.</span><span class="nx">private</span><span class="p">.</span><span class="nx">ids</span>
+    <span class="nx">security_groups</span>  <span class="o">=</span> <span class="p">[</span><span class="nx">aws_security_group</span><span class="p">.</span><span class="nx">task</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span>
+    <span class="nx">assign_public_ip</span> <span class="o">=</span> <span class="kc">false</span>
+  <span class="p">}</span>
+
+  <span class="nx">load_balancer</span> <span class="p">{</span>
+    <span class="nx">target_group_arn</span> <span class="o">=</span> <span class="nx">aws_lb_target_group</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">arn</span>
+    <span class="nx">container_name</span>   <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">container_name</span>
+    <span class="nx">container_port</span>   <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">container_port</span>
+  <span class="p">}</span>
+
+  <span class="c1"># CI owns the running revision. Without this, every apply reverts to the initial image.</span>
+  <span class="nx">lifecycle</span> <span class="p">{</span>
+    <span class="nx">ignore_changes</span> <span class="o">=</span> <span class="p">[</span><span class="nx">task_definition</span><span class="p">]</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Because of <code class="language-plaintext highlighter-rouge">ignore_changes = [task_definition]</code>, the image in tfvars is used only to create the first revision. To see what is actually running, check <code class="language-plaintext highlighter-rouge">aws ecs describe-services</code>, not tfvars. The task definition has <code class="language-plaintext highlighter-rouge">skip_destroy = true</code>, so a replaced revision stays ACTIVE and remains available for a manual rollback.</p>
+
+<p>Container Insights is turned off in the cluster settings. On EKS it was the line item costing $16 a month for one pod, and the container logs still land in CloudWatch Logs through the <code class="language-plaintext highlighter-rouge">awslogs</code> driver.</p>
+
+<h3 id="a-cross-account-image-pull-needs-both-sides-to-allow-it">A cross-account image pull needs both sides to allow it</h3>
+
+<p>The image lives in the prod account’s ECR and the service runs in the test account. A cross-account pull works only when both sides allow it.</p>
+
+<ul>
+  <li><strong>The pulling side</strong>: the task execution role in the test account. <code class="language-plaintext highlighter-rouge">AmazonECSTaskExecutionRolePolicy</code> grants the ECR pull permissions.</li>
+  <li><strong>The repository side</strong>: the prod account’s ECR repository policy has to name that execution role’s ARN as a principal.</li>
+</ul>
+
+<p>The repository policy is opened per role ARN, not to the account root, and only on this service’s repository, because the test account must not be able to read the other game server images. The <code class="language-plaintext highlighter-rouge">*-cache</code> build cache repositories are deliberately left out: only CI running in the prod account reads and writes the cache layers, and nothing pulls them at runtime.</p>
+
+<div class="language-hcl highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">repo_cross_account_readers</span> <span class="o">=</span> <span class="p">{</span>
+  <span class="s2">"game/internal-api"</span> <span class="p">=</span> <span class="p">[</span>
+    <span class="s2">"arn:aws:iam::222222222222:role/internal-api-execution"</span><span class="p">,</span>
+    <span class="c1"># RETIRED 2026-11-12: retired with the EKS cluster. Uncomment together on rollback.</span>
+    <span class="c1"># "arn:aws:iam::222222222222:role/eks-node-test",</span>
+  <span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>There is an ordering problem here. An ECR repository policy rejects a principal that does not exist, and the execution role exists only after the ECS stack is applied. So the first apply runs without tasks.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>terraform plan <span class="nt">-var-file</span><span class="o">=</span>test.tfvars <span class="nt">-var</span> <span class="nv">desired_count</span><span class="o">=</span>0 <span class="nt">-out</span><span class="o">=</span>plan.tfplan
+terraform apply plan.tfplan
+<span class="c"># Add the printed execution_role_arn to the reader list of the prod account's ECR stack and apply that stack</span>
+terraform plan <span class="nt">-var-file</span><span class="o">=</span>test.tfvars <span class="nt">-out</span><span class="o">=</span>plan.tfplan
+terraform apply plan.tfplan
+</code></pre></div></div>
+
+<p>Applying a saved plan file takes no <code class="language-plaintext highlighter-rouge">-var</code>, so <code class="language-plaintext highlighter-rouge">desired_count=0</code> has to be given at the plan step. While <code class="language-plaintext highlighter-rouge">desired_count</code> is 0, the ALB health alarm’s actions are disabled so this bootstrap stage raises no alerts.</p>
+
+<p><br /></p>
+
+<h2 id="3-changing-the-deploy-path-update-service-instead-of-a-git-commit">3. Changing the Deploy Path: update-service Instead of a Git Commit</h2>
+
+<h3 id="the-ci-deploy-job">The CI deploy job</h3>
+
+<p>On EKS, the deploy job committed the image tag to a values file in the GitOps repository and stopped there; ArgoCD did the actual rollout asynchronously. For ECS, the GitLab CI templates gained a new deploy job that does not go through git.</p>
+
+<ol>
+  <li>Check with the prod account CI credentials that the image for that tag exists in ECR. A revision registered with a missing tag makes the task fail its pull, and that failure only shows up after the circuit breaker has rolled back.</li>
+  <li>Assume the deploy role in the test account. This step also needs both sides to allow it: the deploy role’s trust policy has to accept the prod account CI role, and the CI role’s permission policy has to include <code class="language-plaintext highlighter-rouge">sts:AssumeRole</code> on that deploy role.</li>
+  <li>Take the latest revision of the task family and register a new revision that changes only the image.</li>
+  <li>Point the service at the new revision with <code class="language-plaintext highlighter-rouge">update-service</code>.</li>
+  <li>Poll until this deployment’s <code class="language-plaintext highlighter-rouge">rolloutState</code> is <code class="language-plaintext highlighter-rouge">COMPLETED</code>.</li>
+</ol>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">IMAGE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$ECR_REGISTRY</span><span class="s2">/game/</span><span class="nv">$SERVICE</span><span class="s2">:</span><span class="nv">$BUILD_TAG</span><span class="s2">"</span>
+<span class="nv">TASK_FAMILY</span><span class="o">=</span><span class="s2">"</span><span class="k">${</span><span class="nv">ECS_TASK_FAMILY</span><span class="k">:-</span><span class="nv">$ECS_SERVICE</span><span class="k">}</span><span class="s2">"</span>
+
+aws ecr describe-images <span class="nt">--repository-name</span> <span class="s2">"game/</span><span class="nv">$SERVICE</span><span class="s2">"</span> <span class="nt">--image-ids</span> <span class="s2">"imageTag=</span><span class="nv">$BUILD_TAG</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">--query</span> <span class="s1">'imageDetails[0].imageDigest'</span> <span class="nt">--output</span> text
+
+<span class="nv">CREDS</span><span class="o">=</span><span class="si">$(</span>aws sts assume-role <span class="nt">--role-arn</span> <span class="s2">"</span><span class="nv">$ECS_DEPLOY_ROLE_ARN</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">--role-session-name</span> <span class="s2">"gitlab-ci-</span><span class="nv">$CI_JOB_ID</span><span class="s2">"</span> <span class="nt">--query</span> Credentials <span class="nt">--output</span> json<span class="si">)</span>
+<span class="nb">export </span><span class="nv">AWS_ACCESS_KEY_ID</span><span class="o">=</span><span class="si">$(</span><span class="nb">echo</span> <span class="s2">"</span><span class="nv">$CREDS</span><span class="s2">"</span> | jq <span class="nt">-r</span> .AccessKeyId<span class="si">)</span>
+<span class="nb">export </span><span class="nv">AWS_SECRET_ACCESS_KEY</span><span class="o">=</span><span class="si">$(</span><span class="nb">echo</span> <span class="s2">"</span><span class="nv">$CREDS</span><span class="s2">"</span> | jq <span class="nt">-r</span> .SecretAccessKey<span class="si">)</span>
+<span class="nb">export </span><span class="nv">AWS_SESSION_TOKEN</span><span class="o">=</span><span class="si">$(</span><span class="nb">echo</span> <span class="s2">"</span><span class="nv">$CREDS</span><span class="s2">"</span> | jq <span class="nt">-r</span> .SessionToken<span class="si">)</span>
+
+<span class="nv">TD</span><span class="o">=</span><span class="si">$(</span>aws ecs describe-task-definition <span class="nt">--task-definition</span> <span class="s2">"</span><span class="nv">$TASK_FAMILY</span><span class="s2">"</span> <span class="nt">--query</span> taskDefinition <span class="nt">--output</span> json<span class="si">)</span>
+<span class="nv">NEW_TD</span><span class="o">=</span><span class="si">$(</span><span class="nb">echo</span> <span class="s2">"</span><span class="nv">$TD</span><span class="s2">"</span> | jq <span class="nt">--arg</span> img <span class="s2">"</span><span class="nv">$IMAGE</span><span class="s2">"</span> <span class="nt">--arg</span> c <span class="s2">"</span><span class="nv">$ECS_CONTAINER</span><span class="s2">"</span> <span class="s1">'
+  (.containerDefinitions[] | select(.name == $c) | .image) = $img
+  | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+        .registeredAt, .registeredBy, .deregisteredAt)'</span><span class="si">)</span>
+<span class="nv">NEW_ARN</span><span class="o">=</span><span class="si">$(</span>aws ecs register-task-definition <span class="nt">--cli-input-json</span> <span class="s2">"</span><span class="nv">$NEW_TD</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">--query</span> taskDefinition.taskDefinitionArn <span class="nt">--output</span> text<span class="si">)</span>
+
+<span class="nv">DEPLOY_ID</span><span class="o">=</span><span class="si">$(</span>aws ecs update-service <span class="nt">--cluster</span> <span class="s2">"</span><span class="nv">$ECS_CLUSTER</span><span class="s2">"</span> <span class="nt">--service</span> <span class="s2">"</span><span class="nv">$ECS_SERVICE</span><span class="s2">"</span> <span class="se">\</span>
+  <span class="nt">--task-definition</span> <span class="s2">"</span><span class="nv">$NEW_ARN</span><span class="s2">"</span> <span class="nt">--query</span> <span class="s2">"service.deployments[?status=='PRIMARY'].id | [0]"</span> <span class="nt">--output</span> text<span class="si">)</span>
+
+<span class="nv">ELAPSED</span><span class="o">=</span>0
+<span class="k">while</span> :<span class="p">;</span> <span class="k">do
+  </span><span class="nv">STATE</span><span class="o">=</span><span class="si">$(</span>aws ecs describe-services <span class="nt">--cluster</span> <span class="s2">"</span><span class="nv">$ECS_CLUSTER</span><span class="s2">"</span> <span class="nt">--services</span> <span class="s2">"</span><span class="nv">$ECS_SERVICE</span><span class="s2">"</span> <span class="se">\</span>
+    <span class="nt">--query</span> <span class="s2">"services[0].deployments[?id=='</span><span class="nv">$DEPLOY_ID</span><span class="s2">'] | [0].[rolloutState, rolloutStateReason]"</span> <span class="se">\</span>
+    <span class="nt">--output</span> text<span class="si">)</span>
+  <span class="k">case</span> <span class="s2">"</span><span class="nv">$STATE</span><span class="s2">"</span> <span class="k">in
+    </span>COMPLETED<span class="k">*</span><span class="p">)</span> <span class="nb">echo</span> <span class="s2">"deployed </span><span class="nv">$IMAGE</span><span class="s2">"</span><span class="p">;</span> <span class="nb">break</span> <span class="p">;;</span>
+    FAILED<span class="k">*</span><span class="p">)</span>    <span class="nb">echo</span> <span class="s2">"circuit breaker rolled back"</span><span class="p">;</span> <span class="nb">exit </span>1 <span class="p">;;</span>
+    None<span class="p">)</span>       <span class="nb">echo</span> <span class="s2">"deployment superseded"</span><span class="p">;</span> <span class="nb">exit </span>1 <span class="p">;;</span>
+  <span class="k">esac</span>
+  <span class="k">if</span> <span class="o">[</span> <span class="s2">"</span><span class="nv">$ELAPSED</span><span class="s2">"</span> <span class="nt">-ge</span> <span class="s2">"</span><span class="nv">$ECS_WAIT_TIMEOUT_SECONDS</span><span class="s2">"</span> <span class="o">]</span><span class="p">;</span> <span class="k">then </span><span class="nb">echo</span> <span class="s2">"timed out"</span><span class="p">;</span> <span class="nb">exit </span>1<span class="p">;</span> <span class="k">fi
+  </span><span class="nb">sleep </span>15
+  <span class="nv">ELAPSED</span><span class="o">=</span><span class="k">$((</span>ELAPSED <span class="o">+</span> <span class="m">15</span><span class="k">))</span>
+<span class="k">done</span>
+</code></pre></div></div>
+
+<p>The polling loop has a 900-second limit (<code class="language-plaintext highlighter-rouge">ECS_WAIT_TIMEOUT_SECONDS</code>). Without one, a rollout stuck in <code class="language-plaintext highlighter-rouge">IN_PROGRESS</code> would keep the loop running until the GitLab job timeout.</p>
+
+<p>Because the job copies the latest revision, an environment variable changed in Terraform only registers a new revision at apply time and goes live with the next CI deploy. The deploy role gets only <code class="language-plaintext highlighter-rouge">ecs:DescribeTaskDefinition</code> and <code class="language-plaintext highlighter-rouge">ecs:RegisterTaskDefinition</code>, which cannot be scoped to a resource, <code class="language-plaintext highlighter-rouge">ecs:DescribeServices</code> and <code class="language-plaintext highlighter-rouge">ecs:UpdateService</code> scoped to this service’s ARN, and <code class="language-plaintext highlighter-rouge">iam:PassRole</code> on the execution role with the condition <code class="language-plaintext highlighter-rouge">iam:PassedToService = ecs-tasks.amazonaws.com</code>. The role’s trust policy accepts only one specific CI role ARN in the prod account.</p>
+
+<p>The deploy job is <code class="language-plaintext highlighter-rouge">interruptible: false</code> so it cannot be cancelled midway, and a <code class="language-plaintext highlighter-rouge">resource_group</code> serializes deploys to the same service so they never overlap.</p>
+
+<h3 id="why-rolloutstate-not-services-stable">Why rolloutState, not services-stable</h3>
+
+<p>Waiting with <code class="language-plaintext highlighter-rouge">aws ecs wait services-stable</code> misses failures. When the circuit breaker rolls back to the previous revision, the service still ends in a steady state, so the deploy has failed while the CI job succeeds. The job therefore keeps the deployment ID that <code class="language-plaintext highlighter-rouge">update-service</code> returned and reads that deployment’s <code class="language-plaintext highlighter-rouge">rolloutState</code> directly, <code class="language-plaintext highlighter-rouge">COMPLETED</code> or <code class="language-plaintext highlighter-rouge">FAILED</code>. On a rollback, what ECS carries forward is the previous <code class="language-plaintext highlighter-rouge">COMPLETED</code> deployment, so the deployment this job created stays <code class="language-plaintext highlighter-rouge">FAILED</code>.</p>
+
+<h3 id="deploy-notifications-eventbridge--lambda--slack">Deploy notifications: EventBridge → Lambda → Slack</h3>
+
+<p>On EKS, ArgoCD Notifications posted deploy results to the #deploy-alerts channel. To keep the channel’s history unbroken across the move, one Lambda function reproduces the same channel and the same message format.</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 25%;">Message</th>
+      <th style="width: 75%;">Event source</th>
+    </tr>
+    <tr>
+      <td>Deploy succeeded / failed</td>
+      <td>EventBridge <code>ECS Deployment State Change</code> (<code>SERVICE_DEPLOYMENT_COMPLETED</code>, <code>SERVICE_DEPLOYMENT_FAILED</code>)</td>
+    </tr>
+    <tr>
+      <td>Degraded</td>
+      <td><code>SERVICE_TASK_START_IMPAIRED</code> from EventBridge <code>ECS Service Action</code>, or the ALB alarm entering ALARM</td>
+    </tr>
+    <tr>
+      <td>Recovered</td>
+      <td>The ALB alarm going from ALARM back to OK</td>
+    </tr>
+    <tr>
+      <td>Restarted</td>
+      <td>EventBridge <code>ECS Task State Change</code>: a task stopped because its container exited or it failed the ELB health check</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The ALB alarm fires when the minimum <code class="language-plaintext highlighter-rouge">HealthyHostCount</code> stays below 1 for two minutes, and it invokes the Lambda function directly as the alarm action, with no SNS in between. Task stop events are filtered to those whose <code class="language-plaintext highlighter-rouge">stopCode</code> is <code class="language-plaintext highlighter-rouge">EssentialContainerExited</code> or whose <code class="language-plaintext highlighter-rouge">stoppedReason</code> starts with <code class="language-plaintext highlighter-rouge">Task failed ELB health checks</code>, so tasks that stop normally during a rolling deploy send no alert.</p>
+
+<p>The Slack token is not passed as a Terraform variable, because a value passed as an ordinary resource argument stays in state in plaintext. Since Terraform 1.11, write-only arguments (such as <code class="language-plaintext highlighter-rouge">value_wo</code> on <code class="language-plaintext highlighter-rouge">aws_ssm_parameter</code>) keep a value out of state, but here the SSM parameter is created outside Terraform instead. The token goes in as a SecureString and the Lambda function reads it at run time.</p>
+
+<p>The part of the Lambda function that needed the most care is Slack’s response. Apart from rate limiting (HTTP 429), <code class="language-plaintext highlighter-rouge">chat.postMessage</code> returns HTTP 200 even when it fails; whether it failed is only in the body’s <code class="language-plaintext highlighter-rouge">ok</code> field.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">with</span> <span class="n">urllib</span><span class="p">.</span><span class="n">request</span><span class="p">.</span><span class="nf">urlopen</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span> <span class="k">as</span> <span class="n">resp</span><span class="p">:</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="n">resp</span><span class="p">)</span>
+<span class="c1"># Slack returns HTTP 200 even on failure. The error is only in the body.
+</span><span class="k">if</span> <span class="ow">not</span> <span class="n">body</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="sh">"</span><span class="s">ok</span><span class="sh">"</span><span class="p">):</span>
+    <span class="k">raise</span> <span class="nc">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="sh">"</span><span class="s">Slack chat.postMessage failed: </span><span class="si">{</span><span class="n">body</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="sh">'</span><span class="s">error</span><span class="sh">'</span><span class="p">)</span><span class="si">}</span><span class="sh">"</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>Raising an exception here turns the Lambda <code class="language-plaintext highlighter-rouge">Errors</code> metric into the signal that an alert never reached the channel. Had the function only logged the error, it would have kept recording success after the token expired or the bot was removed from the channel.</p>
+
+<p><br /></p>
+
+<h2 id="4-measured-how-long-one-deploy-takes">4. Measured: How Long One Deploy Takes</h2>
+
+<p>On the day of the cutover, 2026-11-12, one ECS rollout was recorded event by event.</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 15%;">Time</th>
+      <th style="width: 45%;">Event</th>
+      <th style="width: 40%;">Interval</th>
+    </tr>
+    <tr>
+      <td>02:47:32</td>
+      <td>Deployment created</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>02:48:27</td>
+      <td>New task registered in the target group</td>
+      <td>About 55 s (Fargate provisioning, image pull, app start)</td>
+    </tr>
+    <tr>
+      <td>02:49:17</td>
+      <td>New task healthy, old task starts stopping</td>
+      <td>About 50 s (health check 15 s x 2)</td>
+    </tr>
+    <tr>
+      <td>02:49:26</td>
+      <td>Old task starts draining (deregistration delay 30 s)</td>
+      <td>About 9 s</td>
+    </tr>
+    <tr>
+      <td>02:50:28</td>
+      <td>Service reaches steady state</td>
+      <td>-</td>
+    </tr>
+  </table>
+  <div class="caption">One ECS rollout on 2026-11-12, times in UTC</div>
+</div>
+
+<p><br /></p>
+
+<p>The build job took 68 seconds and the deploy job about 3 minutes 30 seconds. The Slack notification Lambda ran 9 seconds after the deploy completed.</p>
+
+<p>The old EKS/ArgoCD deploy job took 17 seconds. Not because deploying was fast, but because it committed the values file and stopped. ArgoCD did the rollout asynchronously outside the job, and CI never learned whether it failed. The ECS job waits until the rollout ends and fails when the circuit breaker rolls back. The rollout time moved inside the CI job.</p>
+
+<p>Cutting the health check interval to 5 seconds and the deregistration delay to about 10 seconds would save less than a minute. The longest stretch that tuning cannot shorten is the Fargate task startup, so the gain did not seem worth it and the current values stayed.</p>
+
+<p><br /></p>
+
+<h2 id="5-the-zero-downtime-cutover">5. The Zero-Downtime Cutover</h2>
+
+<h3 id="run-two-albs-and-move-only-dns">Run two ALBs and move only DNS</h3>
+
+<p>The core of the cutover is to keep the old Ingress ALB and the new ECS ALB running side by side for a while, so that traffic moves only when the DNS records move.</p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  graph LR
+      DNS[Route 53 ALIAS records]
+      subgraph "Before"
+          OldALB[Ingress ALB] --&gt; Pod[EKS pod]
+      end
+      subgraph "After"
+          NewALB[Terraform-owned internal ALB] --&gt; Task[ECS Fargate task]
+      end
+      DNS -.-&gt;|before the cutover| OldALB
+      DNS --&gt;|after the cutover| NewALB
+  </div>
+</div>
+
+<div class="diagram-caption">
+  <p>Both ALBs serve during the cutover; only the ALIAS target changes</p>
+</div>
+
+<p><br /></p>
+
+<ol>
+  <li>Apply the ECS stack to create the new ALB and service. The old Ingress ALB keeps taking traffic at this point.</li>
+  <li>Send requests straight to the new ALB with a Host header and confirm each host returns 200.</li>
+  <li>Apply the DNS stack so the ALIAS records point at the new ALB.</li>
+  <li>Watch the old ALB’s <code class="language-plaintext highlighter-rouge">RequestCount</code> drop to 0 and stay there. This time it stayed at 0 for more than 30 minutes.</li>
+  <li>Only then delete the Ingress, Deployment, Service and Namespace on EKS.</li>
+</ol>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>curl <span class="nt">-i</span> <span class="nt">-H</span> <span class="s1">'Host: internal-dev-game.example.com'</span> <span class="s2">"http://</span><span class="si">$(</span>terraform output <span class="nt">-raw</span> alb_dns_name<span class="si">)</span><span class="s2">/health"</span>
+</code></pre></div></div>
+
+<p>The DNS stack looks the ALB up by name, not through another stack’s output. In the Ingress days the controller chose the ALB name and it could not be predicted, so the stack had to find it by stack tag; now the ALB name is fixed by a Terraform variable.</p>
+
+<div class="language-hcl highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">data</span> <span class="s2">"aws_lb"</span> <span class="s2">"internal"</span> <span class="p">{</span>
+  <span class="nx">name</span> <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">internal_alb_name</span>
+<span class="p">}</span>
+
+<span class="nx">resource</span> <span class="s2">"aws_route53_record"</span> <span class="s2">"internal_alias"</span> <span class="p">{</span>
+  <span class="nx">for_each</span> <span class="o">=</span> <span class="nx">var</span><span class="p">.</span><span class="nx">internal_endpoints</span>
+
+  <span class="nx">zone_id</span> <span class="o">=</span> <span class="nx">aws_route53_zone</span><span class="p">.</span><span class="nx">internal</span><span class="p">[</span><span class="nx">each</span><span class="p">.</span><span class="nx">key</span><span class="p">].</span><span class="nx">zone_id</span>
+  <span class="nx">name</span>    <span class="o">=</span> <span class="nx">each</span><span class="p">.</span><span class="nx">value</span>
+  <span class="nx">type</span>    <span class="o">=</span> <span class="s2">"A"</span>
+
+  <span class="nx">alias</span> <span class="p">{</span>
+    <span class="nx">name</span>                   <span class="o">=</span> <span class="nx">data</span><span class="p">.</span><span class="nx">aws_lb</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">dns_name</span>
+    <span class="nx">zone_id</span>                <span class="o">=</span> <span class="nx">data</span><span class="p">.</span><span class="nx">aws_lb</span><span class="p">.</span><span class="nx">internal</span><span class="p">.</span><span class="nx">zone_id</span>
+    <span class="nx">evaluate_target_health</span> <span class="o">=</span> <span class="kc">true</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>Traffic on the old ALB was checked in CloudWatch. An ALB sends no metric data points at all when it receives no requests, so an empty result also reads as 0.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>aws cloudwatch get-metric-statistics <span class="nt">--namespace</span> AWS/ApplicationELB <span class="nt">--metric-name</span> RequestCount <span class="se">\</span>
+  <span class="nt">--dimensions</span> <span class="nv">Name</span><span class="o">=</span>LoadBalancer,Value<span class="o">=</span>app/&lt;old-alb-name&gt;/&lt;<span class="nb">id</span><span class="o">&gt;</span> <span class="se">\</span>
+  <span class="nt">--start-time</span> &lt;start&gt; <span class="nt">--end-time</span> &lt;end&gt; <span class="nt">--period</span> 60 <span class="nt">--statistics</span> Sum
+</code></pre></div></div>
+
+<h3 id="checks-before-and-after-deleting-the-ingress">Checks before and after deleting the Ingress</h3>
+
+<p>Deleting the Ingress makes the controller delete its ALB through a finalizer. Afterwards, <code class="language-plaintext highlighter-rouge">aws elbv2 describe-load-balancers --names &lt;old-alb-name&gt;</code> returning <code class="language-plaintext highlighter-rouge">LoadBalancerNotFound</code> confirmed it was gone.</p>
+
+<p>Before deleting, I also checked whether external-dns was running in that cluster. If it had been, it might have tried to delete the hosts’ DNS records the moment the Ingress disappeared, and those records already pointed at the new ALB. In this environment Terraform had owned the records from the start, and there was no external-dns.</p>
+
+<p>The order matters too. Deleting the Ingress before moving DNS leaves the ALIAS records pointing at a deleted ALB, and a DNS stack that still looked the ALB up by the Ingress stack tag stops at the next plan with a <code class="language-plaintext highlighter-rouge">no matching LB found</code> error.</p>
+
+<p><br /></p>
+
+<h2 id="6-mistakes-made-along-the-way">6. Mistakes Made Along the Way</h2>
+
+<h3 id="argocd-resurrected-an-applicationset-i-had-just-deleted">ArgoCD resurrected an ApplicationSet I had just deleted</h3>
+
+<p>I moved the internal service’s ApplicationSet and AppProject files to another directory in the GitOps repository, pushed, and immediately deleted both with <code class="language-plaintext highlighter-rouge">kubectl delete</code>. A few seconds later both were back, along with the child Application.</p>
+
+<p>The cause was the parent app-of-apps that deploys those files. That Application runs with <code class="language-plaintext highlighter-rouge">selfHeal: true</code> and <code class="language-plaintext highlighter-rouge">prune: false</code>. Right after the push the parent Application had not yet fetched the new commit, so it re-synced against the previous git revision, and selfHeal recreated resources that were “in git but not in the cluster”. With <code class="language-plaintext highlighter-rouge">prune: false</code>, nothing deletes them automatically even after the new commit is picked up.</p>
+
+<p>So the delete has to wait until the parent Application has picked up the pushed commit.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>git rev-parse HEAD
+kubectl <span class="nt">-n</span> argocd get application &lt;parent-app&gt; <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.status.sync.revision}'</span>
+
+<span class="c"># Request a hard refresh instead of waiting</span>
+kubectl <span class="nt">-n</span> argocd annotate application &lt;parent-app&gt; argocd.argoproj.io/refresh<span class="o">=</span>hard <span class="nt">--overwrite</span>
+
+<span class="c"># Delete once the revisions match, then check again about 20 seconds later</span>
+kubectl <span class="nt">-n</span> argocd delete applicationset internal-api
+kubectl <span class="nt">-n</span> argocd delete appproject internal-api
+<span class="nb">sleep </span>20
+kubectl <span class="nt">-n</span> argocd get applicationset,appproject,application | <span class="nb">grep </span>internal-api
+</code></pre></div></div>
+
+<p>The real workload survived the meantime for two reasons: the ApplicationSet had <code class="language-plaintext highlighter-rouge">preserveResourcesOnDeletion: true</code>, and the child Application’s <code class="language-plaintext highlighter-rouge">metadata.finalizers</code> was empty. Had a finalizer been there, deleting the Application would have deleted the Ingress and its ALB with it. DNS had already moved by then, so the service would not have been affected, but with the steps in a different order it would have been an outage.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl <span class="nt">-n</span> argocd get application internal-api <span class="nt">-o</span> <span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.metadata.finalizers}'</span>
+</code></pre></div></div>
+
+<h3 id="a-teammates-pipeline-was-auto-cancelled">A teammate’s pipeline was auto-cancelled</h3>
+
+<p>I pushed the CI change to the dev branch two minutes after a teammate’s push. The project had auto-cancel redundant pipelines enabled, so the teammate’s pipeline running on the same branch was cancelled automatically. The teammate’s change included a DB migration, and it was left undeployed.</p>
+
+<p>The recovery was to retry the cancelled pipeline and, inside it, cancel only the jobs that still used the old deploy path (the ArgoCD values commit). Until that pipeline finished, no other pipeline was started on the same branch, because a new one would cancel it again.</p>
+
+<p>When changing the CI path on a shared branch, check for pipelines running on that branch right before you push.</p>
+
+<h3 id="glab-ci-run-does-not-create-a-manual-deploy-job">glab ci run does not create a manual deploy job</h3>
+
+<p>The manual deploy job’s rules create it only when <code class="language-plaintext highlighter-rouge">CI_PIPELINE_SOURCE == "web"</code>. But <code class="language-plaintext highlighter-rouge">glab ci run</code> creates the pipeline through the API, so the source is <code class="language-plaintext highlighter-rouge">api</code>. The result was HTTP 400 and <code class="language-plaintext highlighter-rouge">The resulting pipeline would have been empty</code>. A job like this has to be run from Run pipeline in the web UI.</p>
+
+<h3 id="deleting-the-nodepool-does-not-bring-nodes-to-zero">Deleting the NodePool does not bring nodes to zero</h3>
+
+<p>Before deleting the cluster I deleted the Karpenter NodePool to empty the workload nodes. EKS Auto Mode immediately launched two nodes in the built-in <code class="language-plaintext highlighter-rouge">system</code> node pool, because metrics-server and the CloudWatch agent needed somewhere to run. The <code class="language-plaintext highlighter-rouge">system</code> pool is the Auto Mode built-in pool that carries the <code class="language-plaintext highlighter-rouge">CriticalAddonsOnly</code> taint.</p>
+
+<p>So the node count does not reach 0 until the cluster is deleted. That is not a problem: Auto Mode manages these nodes, and deleting the cluster cleans them up. There was no need to turn off add-ons first or otherwise wait for zero nodes.</p>
+
+<p><br /></p>
+
+<h2 id="7-tearing-down-the-cluster">7. Tearing Down the Cluster</h2>
+
+<h3 id="the-apply-order">The apply order</h3>
+
+<p>The teardown was split into four applies, and each step’s position in the order has a reason.</p>
+
+<ol>
+  <li>Remove the EKS node role from the prod account ECR repository policy first. Deleting the cluster first would leave the policy holding that principal after the node role is gone.</li>
+  <li>Remove the test cluster’s registration (the cluster Secret and RBAC) from the prod account ArgoCD. A registration left behind after the cluster is gone has its cluster Secret pointing at an endpoint that no longer exists, and ArgoCD keeps reporting that it cannot connect to that destination.</li>
+  <li>Destroy the EKS cluster, only once the ECR policy no longer holds the node role and ArgoCD no longer treats this cluster as a deploy target.</li>
+  <li>Remove the cross-account ArgoCD role and the prod account ArgoCD’s Pod Identity permission. The cluster’s Access Entry points at this role, so it goes after the cluster, the reverse of the creation order. The prod-side Pod Identity permission only allows assuming that role, so once the role is gone there is no reason to keep it.</li>
+</ol>
+
+<h3 id="checks-around-destroy-and-the-leftover-log-groups">Checks around destroy, and the leftover log groups</h3>
+
+<p>Before the destroy, I checked whether any object in the cluster that creates AWS resources was left. An Ingress or a LoadBalancer-type Service creates a load balancer, and a PVC creates an EBS volume. There were none of the three.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl get ingress <span class="nt">-A</span>
+kubectl get svc <span class="nt">-A</span> | <span class="nb">awk</span> <span class="s1">'NR == 1 || $3 == "LoadBalancer"'</span>
+kubectl get pvc <span class="nt">-A</span>
+</code></pre></div></div>
+
+<p>The destroy plan held 24 resources: the cluster, the Access Entry and its policy association, two add-ons, the OIDC provider, the cluster role and node role, and each role’s policy attachments.</p>
+
+<p>After the destroy, no ENIs, security groups, OIDC provider or instance profiles were left. Two CloudWatch log groups created outside Terraform survived, though: the Container Insights performance log group (about 7.8 GB) and the control plane log group (about 320 MB). Storage keeps costing money without the cluster, so I deleted them by hand.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>aws logs describe-log-groups <span class="nt">--log-group-name-prefix</span> /aws/containerinsights/&lt;cluster-name&gt;
+aws logs describe-log-groups <span class="nt">--log-group-name-prefix</span> /aws/eks/&lt;cluster-name&gt;
+aws logs delete-log-group <span class="nt">--log-group-name</span> &lt;log-group-name&gt;
+</code></pre></div></div>
+
+<h3 id="leaving-a-rollback-path">Leaving a rollback path</h3>
+
+<p>I normally avoid leaving commented-out code, because git history is the backup. This time I made a deliberate exception to keep a rollback window. The EKS stack, the ArgoCD role, the Pod Identity permission and the ECR reader entry were commented out rather than deleted, each piece marked <code class="language-plaintext highlighter-rouge">RETIRED 2026-11-12</code>, and the stack README gained a Rollback section with the rebuild order.</p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>Why uncommenting alone does not restore it (what the Rollback section says)</strong>
+  <ul>
+    <li>A rebuilt cluster gets a new endpoint and CA. The <code>server</code> and <code>caData</code> of the ArgoCD cluster registration, and the local kube context, have to be updated to the new values.</li>
+    <li>Until a NodePool exists, Auto Mode launches only the tainted <code>system</code> pool. The first apply has to be two stages: add-ons off, apply the NodePool, then add-ons on.</li>
+    <li>The node role has to exist before the ECR repository policy accepts it as a principal. The ECR reader entry is uncommented after the cluster apply.</li>
+    <li>The helmfile that installs the NodePool and IngressClass does not pin a kube context. A helmfile command without <code>--kube-context</code> installs into whatever other cluster the current context points at.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<p>Once the rollback window has passed, the commented blocks will be deleted and left to git history. The date stamped on them is there to decide when that is.</p>
+
+<p><br /></p>
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>The EKS cluster kept for one service became one ECS Fargate service. The cost is expected to drop from about $250 a month (measured, October 2026) to about $28 (estimated at November 2026 list prices). The five pieces of cross-account ArgoCD wiring are gone, and the ALB that the Ingress controller used to create is now a resource Terraform owns directly.</p>
+
+<div class="info-box info-box-success-not-check">
+  <strong>What is worth keeping from this migration</strong>
+  <ul>
+    <li>Bring the new ALB up beside the old one, move only DNS, and delete the old ALB only after its <code>RequestCount</code> stays at 0.</li>
+    <li>Judge an ECS deploy by this deployment's <code>rolloutState</code>, not by <code>services-stable</code>: a circuit breaker rollback still ends in a steady state.</li>
+    <li>A cross-account ECR pull needs both the execution role and the repository policy, and a repository policy accepts only principals that exist, so the apply order matters.</li>
+    <li>Delete ArgoCD resources only after the parent Application has picked up the pushed commit; otherwise selfHeal brings them back.</li>
+    <li>Before pushing a CI change to a shared branch, check the pipelines running on that branch.</li>
+    <li>After a destroy, find and delete the log groups created outside Terraform.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<div class="quote-box">
+  <p>The deploy job growing from 17 seconds to 3 minutes 30 seconds looked like a step backwards at first.</p>
+  <p>But the old 17 seconds ended without knowing how the rollout went, and the 3 minutes 30 seconds now include confirming that the rollout succeeded.</p>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+
+<ul>
+  <li><a href="/category/aws/aws-container-strategy/">AWS Container Strategy - Lambda vs ECS vs EKS Comprehensive Guide</a></li>
+  <li><a href="/category/aws/eks-compute-modes-fargate-nodegroup-karpenter-automode/">EKS Compute Modes: Fargate, Managed Node Groups, Karpenter, and Auto Mode</a></li>
+  <li><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html">How the Amazon ECS deployment circuit breaker detects failures</a></li>
+  <li><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html">Deploy Amazon ECS services by replacing tasks</a></li>
+  <li><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_service_deployment_events.html">Amazon ECS service deployment state change events</a></li>
+  <li><a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policy-examples.html">Private repository policy examples in Amazon ECR</a></li>
+  <li><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html">Health checks for Application Load Balancer target groups</a></li>
+  <li><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html">Edit target group attributes for your Application Load Balancer</a></li>
+  <li><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html">CloudWatch metrics for your Application Load Balancer</a></li>
+  <li><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-actions-Lambda.html">Invoke a Lambda function from an alarm</a></li>
+  <li><a href="https://docs.slack.dev/reference/methods/chat.postMessage/">Slack chat.postMessage method</a></li>
+  <li><a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Application-Deletion/">Argo CD - Application Pruning &amp; Resource Deletion</a></li>
+  <li><a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Argo CD - Automated Sync Policy</a></li>
+  <li><a href="https://argo-cd.readthedocs.io/en/stable/user-guide/annotations-and-labels/">Argo CD - Annotations and Labels</a></li>
+  <li><a href="https://docs.gitlab.com/ci/pipelines/settings/">GitLab - Customize pipeline configuration (Auto-cancel redundant pipelines)</a></li>
+  <li><a href="https://docs.gitlab.com/ci/jobs/job_rules/#ci_pipeline_source-predefined-variable">GitLab - CI_PIPELINE_SOURCE predefined variable</a></li>
+  <li><a href="https://docs.aws.amazon.com/eks/latest/userguide/set-builtin-node-pools.html">Amazon EKS - Enable or Disable Built-in NodePools</a></li>
+  <li><a href="https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only">Terraform - Use temporary write-only arguments</a></li>
+  <li><a href="https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service">Terraform AWS Provider - aws_ecs_service</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/kubernetes/helmfile/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767837374/helmfile-1_zxzemq.png" alt="Helmfile Complete Guide: Declarative Helm Management in Production">
+                                    
+                                    <h3>Helmfile Complete Guide: Declarative Helm Management in Production</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1794898261/kubernetes-control-plane-dns-dependency-openai-outage-dark_kv4ora.png" alt="Why Services Stopped with the Control Plane: DNS in the OpenAI Outage">
+                                    
+                                    <h3>Why Services Stopped with the Control Plane: DNS in the OpenAI Outage</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/cs/process-thread/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1737100636/process-thared-sh_rybwfg.png" alt="Understanding Processes and Threads">
+                                    
+                                    <h3>Understanding Processes and Threads</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="31">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/aws/aws-iam-identity-center/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1775711324/aws-iam-identity-center-1_kjhwxw.png" alt="IAM Identity Center (SSO) Complete Guide: The Standard for Multi-Account Access Management">
+                
+            </div>
+            <h3 class="title">IAM Identity Center (SSO) Complete Guide: The Standard for Multi-Account Access Management</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;An EKS Auto Mode cluster that existed to run one internal service, replaced by a Terraform-owned ECS Fargate service. The DNS-only zero-downtime cutover, CI deploys gated on rolloutState, cross-account ECR pulls, and the order the cluster came down in.&quot;%20https://somaz.blog/category/aws/aws-eks-to-ecs-fargate-migration/%20via%20&#64;&hashtags=ecs,fargate,eks,migration,terraform,zero-downtime,alb,auto-mode,cross-account,eventbridge,aws"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/aws/aws-eks-to-ecs-fargate-migration/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/aws/aws-eks-to-ecs-fargate-migration/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "Retiring an EKS Cluster Built for One Service: Moving to ECS Fargate",
+            "alternativeHeadline": "Moving a single internal service off an EKS Auto Mode cluster onto a Terraform-owned ECS Fargate service, switching traffic by DNS alone, and tearing down the cluster and its cross-account ArgoCD wiring in order",
+            "description": "An EKS Auto Mode cluster that existed to run one internal service, replaced by a Terraform-owned ECS Fargate service. The DNS-only zero-downtime cutover, CI deploys gated on rolloutState, cross-account ECR pulls, and the order the cluster came down in.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1794459711/aws-eks-to-ecs-fargate-migration_nepqyc.png",
+            "url": "https://somaz.blog/category/aws/aws-eks-to-ecs-fargate-migration/",
+            "mainEntityOfPage": "https://somaz.blog/category/aws/aws-eks-to-ecs-fargate-migration/",
+            "articleBody": "Overview A test account had an EKS Auto Mode cluster. Everything it ran was one internal service that relays between the game servers and an external account server: one Deployment, one pod. That one pod still came with a control plane, add-ons, a Karpenter NodePool, and the cross-account wiring that let the prod account’s ArgoCD deploy into the cluster: an IAM role, that role’s Access Entry, a Pod Identity permission on the prod ArgoCD, an ArgoCD cluster Secret and RBAC. This post records retiring that cluster on 2026-11-12. The internal service moved to an ECS Fargate service built with Terraform, traffic switched over with zero downtime by moving nothing but DNS records, and the cluster came down safely. What follows is the order of those steps and the mistakes made along the way. The general question of choosing between Lambda, ECS and EKS is covered in AWS Container Strategy - Lambda vs ECS vs EKS, and the EKS compute modes in EKS Compute Modes: Fargate, Managed Node Groups, Karpenter, and Auto Mode, so neither is repeated here. This post is about the numbers measured during a real migration, the order the steps had to run in, and the mistakes made and nearly made. 1. One Cluster for One Service The cluster before the cutover What the cluster consisted of right before the migration Workload: one Deployment of the internal service, one pod (requests: 50m CPU, 128Mi memory) Cluster: an EKS Auto Mode control plane, the built-in system node pool, and a Karpenter NodePool for workloads Add-ons: metrics-server and amazon-cloudwatch-observability (Container Insights) Entry point: an internal ALB that Auto Mode's load balancing capability created from an Ingress Deployment: the prod account's ArgoCD managed the test account cluster as a remote destination, which took a test account IAM role, that role's Access Entry, a Pod Identity permission on the prod ArgoCD, an ArgoCD cluster Secret and RBAC settings, all interlocked Cost Explorer put October 2026 at about $250 for the month: the control plane, the Auto Mode management fee, two nodes and their volumes, and Container Insights. Container Insights alone cost about $16 for that single pod. Running the same service as one Fargate task (0.25 vCPU, 512MiB) and keeping an ALB comes to about $28 a month at November 2026 list prices. Why ECS Fargate A single EC2 instance behind the same ALB would have cost about the same as Fargate. It would also have lost rolling deployments: stopping the old version only after the new one passes its health checks would have had to be built by hand, so that option was ruled out. Moving to ECS Fargate removes the whole cluster layer that existed for one service. It also means Terraform now owns the ALB that the Ingress controller used to create. That second change is what made the DNS cutover later in this post simple. 2. Moving What the Ingress Did into Terraform Resources An internal ALB with host-based listener rules The internal service takes requests for four host names (two environments, dev and qa, times a game server and an admin server) in one process, and picks the destination from the Host header. The listener behaviour from the Ingress days, HTTP on :80 only, a default 404 response, and forwarding only for registered hosts, was carried over as Terraform resources. variable \"alb_ingress_cidrs\" { description = \"Source ranges allowed to reach ALB :80. Private ranges only\" type = list(string) validation { condition = alltrue([for c in var.alb_ingress_cidrs : can(regex(\"^(10\\\\.|192\\\\.168\\\\.|172\\\\.(1[6-9]|2[0-9]|3[01])\\\\.)\", c))]) error_message = \"Private ranges only; if a public source seems necessary, the ALB scheme is what is wrong.\" } } resource \"aws_lb\" \"internal\" { name = var.alb_name internal = true load_balancer_type = \"application\" subnets = data.aws_subnets.private.ids security_groups = [aws_security_group.alb.id] drop_invalid_header_fields = true } resource \"aws_lb_target_group\" \"internal\" { name = var.alb_name port = var.container_port protocol = \"HTTP\" target_type = \"ip\" # awsvpc tasks register by IP vpc_id = data.aws_vpc.main.id deregistration_delay = 30 health_check { path = \"/health\" matcher = \"200\" interval = 15 timeout = 5 healthy_threshold = 2 unhealthy_threshold = 2 } } resource \"aws_lb_listener\" \"http\" { load_balancer_arn = aws_lb.internal.arn port = 80 protocol = \"HTTP\" default_action { type = \"fixed-response\" fixed_response { content_type = \"text/plain\" status_code = \"404\" } } } resource \"aws_lb_listener_rule\" \"hosts\" { listener_arn = aws_lb_listener.http.arn priority = 1 action { type = \"forward\" target_group_arn = aws_lb_target_group.internal.arn } condition { host_header { values = var.internal_hosts # [\"internal-dev-game.example.com\", \"internal-dev-admin.example.com\", \"internal-qa-game.example.com\", \"internal-qa-admin.example.com\"] } } } The security group admits inbound traffic only from the private ranges in alb_ingress_cidrs. Callers arrive over VPC peering and an on-premises VPN tunnel, so a public range is never needed. The validation therefore rejects any CIDR that does not start with a private prefix (10., 172.16-31., 192.168.). It does not check the prefix length, so a value such as 10.0.0.0/7, which also covers public space, still passes. If someone feels they need to add a public IP, what is wrong is the ALB’s scheme, not the CIDR list. Adding one host means changing three places together: Place If the host is missing there The listener rule's internal_hosts The ALB answers 404 The host setting in the container's environment variables The app answers 421 The Route 53 ALIAS record Name resolution fails The first two live in the same stack, so a Terraform check block makes the plan warn when they drift apart. check \"hosts_match_app_config\" { assert { condition = toset(var.internal_hosts) == toset([ for k, v in var.internal_environment : v if endswith(k, \"_SERVER_HOST\") ]) error_message = \"internal_hosts must equal the *_SERVER_HOST values in internal_environment (the app answers 421 otherwise).\" } } Rolling deployments and the circuit breaker The ECS service is set up for a rolling deployment that never drops capacity. Old tasks are drained only after a new task passes the ALB health check, and a revision that never becomes healthy is rolled back to the previous revision by the circuit breaker. resource \"aws_ecs_service\" \"internal\" { name = var.service_name cluster = aws_ecs_cluster.internal.id task_definition = aws_ecs_task_definition.internal.arn desired_count = var.desired_count launch_type = \"FARGATE\" deployment_minimum_healthy_percent = 100 deployment_maximum_percent = 200 health_check_grace_period_seconds = 30 deployment_circuit_breaker { enable = true rollback = true } network_configuration { subnets = data.aws_subnets.private.ids security_groups = [aws_security_group.task.id] assign_public_ip = false } load_balancer { target_group_arn = aws_lb_target_group.internal.arn container_name = var.container_name container_port = var.container_port } # CI owns the running revision. Without this, every apply reverts to the initial image. lifecycle { ignore_changes = [task_definition] } } Because of ignore_changes = [task_definition], the image in tfvars is used only to create the first revision. To see what is actually running, check aws ecs describe-services, not tfvars. The task definition has skip_destroy = true, so a replaced revision stays ACTIVE and remains available for a manual rollback. Container Insights is turned off in the cluster settings. On EKS it was the line item costing $16 a month for one pod, and the container logs still land in CloudWatch Logs through the awslogs driver. A cross-account image pull needs both sides to allow it The image lives in the prod account’s ECR and the service runs in the test account. A cross-account pull works only when both sides allow it. The pulling side: the task execution role in the test account. AmazonECSTaskExecutionRolePolicy grants the ECR pull permissions. The repository side: the prod account’s ECR repository policy has to name that execution role’s ARN as a principal. The repository policy is opened per role ARN, not to the account root, and only on this service’s repository, because the test account must not be able to read the other game server images. The *-cache build cache repositories are deliberately left out: only CI running in the prod account reads and writes the cache layers, and nothing pulls them at runtime. repo_cross_account_readers = { \"game/internal-api\" = [ \"arn:aws:iam::222222222222:role/internal-api-execution\", # RETIRED 2026-11-12: retired with the EKS cluster. Uncomment together on rollback. # \"arn:aws:iam::222222222222:role/eks-node-test\", ] } There is an ordering problem here. An ECR repository policy rejects a principal that does not exist, and the execution role exists only after the ECS stack is applied. So the first apply runs without tasks. terraform plan -var-file=test.tfvars -var desired_count=0 -out=plan.tfplan terraform apply plan.tfplan # Add the printed execution_role_arn to the reader list of the prod account's ECR stack and apply that stack terraform plan -var-file=test.tfvars -out=plan.tfplan terraform apply plan.tfplan Applying a saved plan file takes no -var, so desired_count=0 has to be given at the plan step. While desired_count is 0, the ALB health alarm’s actions are disabled so this bootstrap stage raises no alerts. 3. Changing the Deploy Path: update-service Instead of a Git Commit The CI deploy job On EKS, the deploy job committed the image tag to a values file in the GitOps repository and stopped there; ArgoCD did the actual rollout asynchronously. For ECS, the GitLab CI templates gained a new deploy job that does not go through git. Check with the prod account CI credentials that the image for that tag exists in ECR. A revision registered with a missing tag makes the task fail its pull, and that failure only shows up after the circuit breaker has rolled back. Assume the deploy role in the test account. This step also needs both sides to allow it: the deploy role’s trust policy has to accept the prod account CI role, and the CI role’s permission policy has to include sts:AssumeRole on that deploy role. Take the latest revision of the task family and register a new revision that changes only the image. Point the service at the new revision with update-service. Poll until this deployment’s rolloutState is COMPLETED. IMAGE=\"$ECR_REGISTRY/game/$SERVICE:$BUILD_TAG\" TASK_FAMILY=\"${ECS_TASK_FAMILY:-$ECS_SERVICE}\" aws ecr describe-images --repository-name \"game/$SERVICE\" --image-ids \"imageTag=$BUILD_TAG\" \\ --query 'imageDetails[0].imageDigest' --output text CREDS=$(aws sts assume-role --role-arn \"$ECS_DEPLOY_ROLE_ARN\" \\ --role-session-name \"gitlab-ci-$CI_JOB_ID\" --query Credentials --output json) export AWS_ACCESS_KEY_ID=$(echo \"$CREDS\" | jq -r .AccessKeyId) export AWS_SECRET_ACCESS_KEY=$(echo \"$CREDS\" | jq -r .SecretAccessKey) export AWS_SESSION_TOKEN=$(echo \"$CREDS\" | jq -r .SessionToken) TD=$(aws ecs describe-task-definition --task-definition \"$TASK_FAMILY\" --query taskDefinition --output json) NEW_TD=$(echo \"$TD\" | jq --arg img \"$IMAGE\" --arg c \"$ECS_CONTAINER\" ' (.containerDefinitions[] | select(.name == $c) | .image) = $img | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)') NEW_ARN=$(aws ecs register-task-definition --cli-input-json \"$NEW_TD\" \\ --query taskDefinition.taskDefinitionArn --output text) DEPLOY_ID=$(aws ecs update-service --cluster \"$ECS_CLUSTER\" --service \"$ECS_SERVICE\" \\ --task-definition \"$NEW_ARN\" --query \"service.deployments[?status=='PRIMARY'].id | [0]\" --output text) ELAPSED=0 while :; do STATE=$(aws ecs describe-services --cluster \"$ECS_CLUSTER\" --services \"$ECS_SERVICE\" \\ --query \"services[0].deployments[?id=='$DEPLOY_ID'] | [0].[rolloutState, rolloutStateReason]\" \\ --output text) case \"$STATE\" in COMPLETED*) echo \"deployed $IMAGE\"; break ;; FAILED*) echo \"circuit breaker rolled back\"; exit 1 ;; None) echo \"deployment superseded\"; exit 1 ;; esac if [ \"$ELAPSED\" -ge \"$ECS_WAIT_TIMEOUT_SECONDS\" ]; then echo \"timed out\"; exit 1; fi sleep 15 ELAPSED=$((ELAPSED + 15)) done The polling loop has a 900-second limit (ECS_WAIT_TIMEOUT_SECONDS). Without one, a rollout stuck in IN_PROGRESS would keep the loop running until the GitLab job timeout. Because the job copies the latest revision, an environment variable changed in Terraform only registers a new revision at apply time and goes live with the next CI deploy. The deploy role gets only ecs:DescribeTaskDefinition and ecs:RegisterTaskDefinition, which cannot be scoped to a resource, ecs:DescribeServices and ecs:UpdateService scoped to this service’s ARN, and iam:PassRole on the execution role with the condition iam:PassedToService = ecs-tasks.amazonaws.com. The role’s trust policy accepts only one specific CI role ARN in the prod account. The deploy job is interruptible: false so it cannot be cancelled midway, and a resource_group serializes deploys to the same service so they never overlap. Why rolloutState, not services-stable Waiting with aws ecs wait services-stable misses failures. When the circuit breaker rolls back to the previous revision, the service still ends in a steady state, so the deploy has failed while the CI job succeeds. The job therefore keeps the deployment ID that update-service returned and reads that deployment’s rolloutState directly, COMPLETED or FAILED. On a rollback, what ECS carries forward is the previous COMPLETED deployment, so the deployment this job created stays FAILED. Deploy notifications: EventBridge → Lambda → Slack On EKS, ArgoCD Notifications posted deploy results to the #deploy-alerts channel. To keep the channel’s history unbroken across the move, one Lambda function reproduces the same channel and the same message format. Message Event source Deploy succeeded / failed EventBridge ECS Deployment State Change (SERVICE_DEPLOYMENT_COMPLETED, SERVICE_DEPLOYMENT_FAILED) Degraded SERVICE_TASK_START_IMPAIRED from EventBridge ECS Service Action, or the ALB alarm entering ALARM Recovered The ALB alarm going from ALARM back to OK Restarted EventBridge ECS Task State Change: a task stopped because its container exited or it failed the ELB health check The ALB alarm fires when the minimum HealthyHostCount stays below 1 for two minutes, and it invokes the Lambda function directly as the alarm action, with no SNS in between. Task stop events are filtered to those whose stopCode is EssentialContainerExited or whose stoppedReason starts with Task failed ELB health checks, so tasks that stop normally during a rolling deploy send no alert. The Slack token is not passed as a Terraform variable, because a value passed as an ordinary resource argument stays in state in plaintext. Since Terraform 1.11, write-only arguments (such as value_wo on aws_ssm_parameter) keep a value out of state, but here the SSM parameter is created outside Terraform instead. The token goes in as a SecureString and the Lambda function reads it at run time. The part of the Lambda function that needed the most care is Slack’s response. Apart from rate limiting (HTTP 429), chat.postMessage returns HTTP 200 even when it fails; whether it failed is only in the body’s ok field. with urllib.request.urlopen(req, timeout=10) as resp: body = json.load(resp) # Slack returns HTTP 200 even on failure. The error is only in the body. if not body.get(\"ok\"): raise RuntimeError(f\"Slack chat.postMessage failed: {body.get('error')}\") Raising an exception here turns the Lambda Errors metric into the signal that an alert never reached the channel. Had the function only logged the error, it would have kept recording success after the token expired or the bot was removed from the channel. 4. Measured: How Long One Deploy Takes On the day of the cutover, 2026-11-12, one ECS rollout was recorded event by event. Time Event Interval 02:47:32 Deployment created - 02:48:27 New task registered in the target group About 55 s (Fargate provisioning, image pull, app start) 02:49:17 New task healthy, old task starts stopping About 50 s (health check 15 s x 2) 02:49:26 Old task starts draining (deregistration delay 30 s) About 9 s 02:50:28 Service reaches steady state - One ECS rollout on 2026-11-12, times in UTC The build job took 68 seconds and the deploy job about 3 minutes 30 seconds. The Slack notification Lambda ran 9 seconds after the deploy completed. The old EKS/ArgoCD deploy job took 17 seconds. Not because deploying was fast, but because it committed the values file and stopped. ArgoCD did the rollout asynchronously outside the job, and CI never learned whether it failed. The ECS job waits until the rollout ends and fails when the circuit breaker rolls back. The rollout time moved inside the CI job. Cutting the health check interval to 5 seconds and the deregistration delay to about 10 seconds would save less than a minute. The longest stretch that tuning cannot shorten is the Fargate task startup, so the gain did not seem worth it and the current values stayed. 5. The Zero-Downtime Cutover Run two ALBs and move only DNS The core of the cutover is to keep the old Ingress ALB and the new ECS ALB running side by side for a while, so that traffic moves only when the DNS records move. graph LR DNS[Route 53 ALIAS records] subgraph \"Before\" OldALB[Ingress ALB] --&gt; Pod[EKS pod] end subgraph \"After\" NewALB[Terraform-owned internal ALB] --&gt; Task[ECS Fargate task] end DNS -.-&gt;|before the cutover| OldALB DNS --&gt;|after the cutover| NewALB Both ALBs serve during the cutover; only the ALIAS target changes Apply the ECS stack to create the new ALB and service. The old Ingress ALB keeps taking traffic at this point. Send requests straight to the new ALB with a Host header and confirm each host returns 200. Apply the DNS stack so the ALIAS records point at the new ALB. Watch the old ALB’s RequestCount drop to 0 and stay there. This time it stayed at 0 for more than 30 minutes. Only then delete the Ingress, Deployment, Service and Namespace on EKS. curl -i -H 'Host: internal-dev-game.example.com' \"http://$(terraform output -raw alb_dns_name)/health\" The DNS stack looks the ALB up by name, not through another stack’s output. In the Ingress days the controller chose the ALB name and it could not be predicted, so the stack had to find it by stack tag; now the ALB name is fixed by a Terraform variable. data \"aws_lb\" \"internal\" { name = var.internal_alb_name } resource \"aws_route53_record\" \"internal_alias\" { for_each = var.internal_endpoints zone_id = aws_route53_zone.internal[each.key].zone_id name = each.value type = \"A\" alias { name = data.aws_lb.internal.dns_name zone_id = data.aws_lb.internal.zone_id evaluate_target_health = true } } Traffic on the old ALB was checked in CloudWatch. An ALB sends no metric data points at all when it receives no requests, so an empty result also reads as 0. aws cloudwatch get-metric-statistics --namespace AWS/ApplicationELB --metric-name RequestCount \\ --dimensions Name=LoadBalancer,Value=app/&lt;old-alb-name&gt;/&lt;id&gt; \\ --start-time &lt;start&gt; --end-time &lt;end&gt; --period 60 --statistics Sum Checks before and after deleting the Ingress Deleting the Ingress makes the controller delete its ALB through a finalizer. Afterwards, aws elbv2 describe-load-balancers --names &lt;old-alb-name&gt; returning LoadBalancerNotFound confirmed it was gone. Before deleting, I also checked whether external-dns was running in that cluster. If it had been, it might have tried to delete the hosts’ DNS records the moment the Ingress disappeared, and those records already pointed at the new ALB. In this environment Terraform had owned the records from the start, and there was no external-dns. The order matters too. Deleting the Ingress before moving DNS leaves the ALIAS records pointing at a deleted ALB, and a DNS stack that still looked the ALB up by the Ingress stack tag stops at the next plan with a no matching LB found error. 6. Mistakes Made Along the Way ArgoCD resurrected an ApplicationSet I had just deleted I moved the internal service’s ApplicationSet and AppProject files to another directory in the GitOps repository, pushed, and immediately deleted both with kubectl delete. A few seconds later both were back, along with the child Application. The cause was the parent app-of-apps that deploys those files. That Application runs with selfHeal: true and prune: false. Right after the push the parent Application had not yet fetched the new commit, so it re-synced against the previous git revision, and selfHeal recreated resources that were “in git but not in the cluster”. With prune: false, nothing deletes them automatically even after the new commit is picked up. So the delete has to wait until the parent Application has picked up the pushed commit. git rev-parse HEAD kubectl -n argocd get application &lt;parent-app&gt; -o jsonpath='{.status.sync.revision}' # Request a hard refresh instead of waiting kubectl -n argocd annotate application &lt;parent-app&gt; argocd.argoproj.io/refresh=hard --overwrite # Delete once the revisions match, then check again about 20 seconds later kubectl -n argocd delete applicationset internal-api kubectl -n argocd delete appproject internal-api sleep 20 kubectl -n argocd get applicationset,appproject,application | grep internal-api The real workload survived the meantime for two reasons: the ApplicationSet had preserveResourcesOnDeletion: true, and the child Application’s metadata.finalizers was empty. Had a finalizer been there, deleting the Application would have deleted the Ingress and its ALB with it. DNS had already moved by then, so the service would not have been affected, but with the steps in a different order it would have been an outage. kubectl -n argocd get application internal-api -o jsonpath='{.metadata.finalizers}' A teammate’s pipeline was auto-cancelled I pushed the CI change to the dev branch two minutes after a teammate’s push. The project had auto-cancel redundant pipelines enabled, so the teammate’s pipeline running on the same branch was cancelled automatically. The teammate’s change included a DB migration, and it was left undeployed. The recovery was to retry the cancelled pipeline and, inside it, cancel only the jobs that still used the old deploy path (the ArgoCD values commit). Until that pipeline finished, no other pipeline was started on the same branch, because a new one would cancel it again. When changing the CI path on a shared branch, check for pipelines running on that branch right before you push. glab ci run does not create a manual deploy job The manual deploy job’s rules create it only when CI_PIPELINE_SOURCE == \"web\". But glab ci run creates the pipeline through the API, so the source is api. The result was HTTP 400 and The resulting pipeline would have been empty. A job like this has to be run from Run pipeline in the web UI. Deleting the NodePool does not bring nodes to zero Before deleting the cluster I deleted the Karpenter NodePool to empty the workload nodes. EKS Auto Mode immediately launched two nodes in the built-in system node pool, because metrics-server and the CloudWatch agent needed somewhere to run. The system pool is the Auto Mode built-in pool that carries the CriticalAddonsOnly taint. So the node count does not reach 0 until the cluster is deleted. That is not a problem: Auto Mode manages these nodes, and deleting the cluster cleans them up. There was no need to turn off add-ons first or otherwise wait for zero nodes. 7. Tearing Down the Cluster The apply order The teardown was split into four applies, and each step’s position in the order has a reason. Remove the EKS node role from the prod account ECR repository policy first. Deleting the cluster first would leave the policy holding that principal after the node role is gone. Remove the test cluster’s registration (the cluster Secret and RBAC) from the prod account ArgoCD. A registration left behind after the cluster is gone has its cluster Secret pointing at an endpoint that no longer exists, and ArgoCD keeps reporting that it cannot connect to that destination. Destroy the EKS cluster, only once the ECR policy no longer holds the node role and ArgoCD no longer treats this cluster as a deploy target. Remove the cross-account ArgoCD role and the prod account ArgoCD’s Pod Identity permission. The cluster’s Access Entry points at this role, so it goes after the cluster, the reverse of the creation order. The prod-side Pod Identity permission only allows assuming that role, so once the role is gone there is no reason to keep it. Checks around destroy, and the leftover log groups Before the destroy, I checked whether any object in the cluster that creates AWS resources was left. An Ingress or a LoadBalancer-type Service creates a load balancer, and a PVC creates an EBS volume. There were none of the three. kubectl get ingress -A kubectl get svc -A | awk 'NR == 1 || $3 == \"LoadBalancer\"' kubectl get pvc -A The destroy plan held 24 resources: the cluster, the Access Entry and its policy association, two add-ons, the OIDC provider, the cluster role and node role, and each role’s policy attachments. After the destroy, no ENIs, security groups, OIDC provider or instance profiles were left. Two CloudWatch log groups created outside Terraform survived, though: the Container Insights performance log group (about 7.8 GB) and the control plane log group (about 320 MB). Storage keeps costing money without the cluster, so I deleted them by hand. aws logs describe-log-groups --log-group-name-prefix /aws/containerinsights/&lt;cluster-name&gt; aws logs describe-log-groups --log-group-name-prefix /aws/eks/&lt;cluster-name&gt; aws logs delete-log-group --log-group-name &lt;log-group-name&gt; Leaving a rollback path I normally avoid leaving commented-out code, because git history is the backup. This time I made a deliberate exception to keep a rollback window. The EKS stack, the ArgoCD role, the Pod Identity permission and the ECR reader entry were commented out rather than deleted, each piece marked RETIRED 2026-11-12, and the stack README gained a Rollback section with the rebuild order. Why uncommenting alone does not restore it (what the Rollback section says) A rebuilt cluster gets a new endpoint and CA. The server and caData of the ArgoCD cluster registration, and the local kube context, have to be updated to the new values. Until a NodePool exists, Auto Mode launches only the tainted system pool. The first apply has to be two stages: add-ons off, apply the NodePool, then add-ons on. The node role has to exist before the ECR repository policy accepts it as a principal. The ECR reader entry is uncommented after the cluster apply. The helmfile that installs the NodePool and IngressClass does not pin a kube context. A helmfile command without --kube-context installs into whatever other cluster the current context points at. Once the rollback window has passed, the commented blocks will be deleted and left to git history. The date stamped on them is there to decide when that is. Conclusion The EKS cluster kept for one service became one ECS Fargate service. The cost is expected to drop from about $250 a month (measured, October 2026) to about $28 (estimated at November 2026 list prices). The five pieces of cross-account ArgoCD wiring are gone, and the ALB that the Ingress controller used to create is now a resource Terraform owns directly. What is worth keeping from this migration Bring the new ALB up beside the old one, move only DNS, and delete the old ALB only after its RequestCount stays at 0. Judge an ECS deploy by this deployment's rolloutState, not by services-stable: a circuit breaker rollback still ends in a steady state. A cross-account ECR pull needs both the execution role and the repository policy, and a repository policy accepts only principals that exist, so the apply order matters. Delete ArgoCD resources only after the parent Application has picked up the pushed commit; otherwise selfHeal brings them back. Before pushing a CI change to a shared branch, check the pipelines running on that branch. After a destroy, find and delete the log groups created outside Terraform. The deploy job growing from 17 seconds to 3 minutes 30 seconds looked like a step backwards at first. But the old 17 seconds ended without knowing how the rollout went, and the 3 minutes 30 seconds now include confirming that the rollout succeeded. References AWS Container Strategy - Lambda vs ECS vs EKS Comprehensive Guide EKS Compute Modes: Fargate, Managed Node Groups, Karpenter, and Auto Mode How the Amazon ECS deployment circuit breaker detects failures Deploy Amazon ECS services by replacing tasks Amazon ECS service deployment state change events Private repository policy examples in Amazon ECR Health checks for Application Load Balancer target groups Edit target group attributes for your Application Load Balancer CloudWatch metrics for your Application Load Balancer Invoke a Lambda function from an alarm Slack chat.postMessage method Argo CD - Application Pruning &amp; Resource Deletion Argo CD - Automated Sync Policy Argo CD - Annotations and Labels GitLab - Customize pipeline configuration (Auto-cancel redundant pipelines) GitLab - CI_PIPELINE_SOURCE predefined variable Amazon EKS - Enable or Disable Built-in NodePools Terraform - Use temporary write-only arguments Terraform AWS Provider - aws_ecs_service",
+            "wordCount": 5639,
+            "inLanguage": "en",
+            "datePublished": "2026-11-25T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Aws",
+            "keywords": ["ecs","fargate","eks","migration","terraform","zero-downtime","alb","auto-mode","cross-account","eventbridge","aws"]
+        }
+        </script>
+    </body>
+</html>

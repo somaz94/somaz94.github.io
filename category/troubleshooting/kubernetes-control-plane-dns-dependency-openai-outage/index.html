@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+
+    <title>Why Services Stopped with the Control Plane: DNS in the OpenAI Outage | somaz</title>
+    <meta name="description" content="In December 2024 a telemetry rollout overloaded the Kubernetes API servers behind OpenAI's API, ChatGPT and Sora, and DNS tied the data plane to them. This p...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="kube-apiserver, coredns, control-plane, dns, api-priority-and-fairness, kubernetes, postmortem, incident-response, sre, troubleshooting">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Why Services Stopped with the Control Plane: DNS in the OpenAI Outage | somaz">
+    <meta name="twitter:description" content="In December 2024 a telemetry rollout overloaded the Kubernetes API servers behind OpenAI's API, ChatGPT and Sora, and DNS tied the data plane to them. This p...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1794898261/kubernetes-control-plane-dns-dependency-openai-outage-dark_kv4ora.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/">
+    <meta property="og:title" content="Why Services Stopped with the Control Plane: DNS in the OpenAI Outage | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1794898261/kubernetes-control-plane-dns-dependency-openai-outage-dark_kv4ora.png">
+    <meta property="og:description" content="In December 2024 a telemetry rollout overloaded the Kubernetes API servers behind OpenAI's API, ChatGPT and Sora, and DNS tied the data plane to them. This p...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-07T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-07T00:00:00+00:00">
+                            
+
+
+December 7, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>24 min to read</span>
+                </p>
+                <h1 class="post-title">Why Services Stopped with the Control Plane: DNS in the OpenAI Outage</h1>
+                <p class="post-subtitle">A telemetry rollout overloaded kube-apiserver, DNS tied the data plane to it, and removing the rollout needed that same API server</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794898261/kubernetes-control-plane-dns-dependency-openai-outage-dark_kv4ora.png" alt="Why Services Stopped with the Control Plane: DNS in the OpenAI Outage" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="table-of-contents">Table of Contents</h2>
+
+<ol>
+  <li><a href="#overview">Overview</a></li>
+  <li><a href="#the-december-2024-openai-outage">The December 2024 OpenAI Outage</a></li>
+  <li><a href="#the-telemetry-rollout-that-took-down-the-api-server">The Telemetry Rollout That Took Down the API Server</a></li>
+  <li><a href="#how-dns-tied-the-data-plane-to-the-control-plane">How DNS Tied the Data Plane to the Control Plane</a></li>
+  <li><a href="#recovery-locked-out-by-the-control-plane">Recovery Locked Out by the Control Plane</a></li>
+  <li><a href="#five-follow-ups-from-openai">Five Follow-ups from OpenAI</a></li>
+  <li><a href="#what-to-check-in-your-own-cluster">What to Check in Your Own Cluster</a></li>
+  <li><a href="#conclusion">Conclusion</a></li>
+  <li><a href="#references">References</a></li>
+</ol>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<p>For more than four hours on December 11, 2024, OpenAI’s API, ChatGPT and Sora were badly degraded or not available at all. The cause was neither a security incident nor a product launch. It was an internal change that deployed a new telemetry service to every cluster. That telemetry overloaded the Kubernetes API servers until they went down, and service traffic that was expected to keep running regardless of the control plane stopped along with them.</p>
+
+<p><a href="/category/troubleshooting/aws-us-east-1-outage-failover-blockers/">Failover Blockers in the us-east-1 Outage</a> covered AWS’s principle (REL11-BP04) of relying on the data plane rather than the control plane during recovery. This post applies the same distinction inside a Kubernetes cluster. OpenAI designed its data plane to run without the control plane, but DNS tied the two together, and fixing the problem needed that very control plane. The post walks through the sequence in OpenAI’s public write-up, then sets out what to check in your own cluster, based on the official Kubernetes and CoreDNS documentation: APF classification and metrics, emergency access paths, CoreDNS behavior during an API server outage, DNS cache settings and deploy gates.</p>
+
+<p>Every time and figure below is one the write-up states, and all times are PST. What OpenAI did not disclose (the kind of API calls the nodes made, the kind of DNS server and node cache, the cluster versions and so on) is left unfilled rather than guessed.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="the-december-2024-openai-outage">The December 2024 OpenAI Outage</h2>
+
+<p><br /></p>
+
+<h3 id="impact">Impact</h3>
+
+<p>The outage ran from 3:16 PM to 7:38 PM, and throughout it every OpenAI service was badly degraded or unavailable. Each product recovered at a different time.</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 30%;">Product</th>
+      <th style="width: 35%;">Mostly recovered</th>
+      <th style="width: 35%;">Fully recovered</th>
+    </tr>
+    <tr>
+      <td>ChatGPT</td>
+      <td>5:45 PM</td>
+      <td>7:01 PM</td>
+    </tr>
+    <tr>
+      <td>API</td>
+      <td>5:36 PM</td>
+      <td>7:38 PM (all models)</td>
+    </tr>
+    <tr>
+      <td>Sora</td>
+      <td>Not in the write-up</td>
+      <td>7:01 PM</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>This change went out to every one of the hundreds of Kubernetes clusters OpenAI runs worldwide.</p>
+
+<p><br /></p>
+
+<h3 id="timeline">Timeline</h3>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 26%;">Time</th>
+      <th style="width: 74%;">What happened</th>
+    </tr>
+    <tr>
+      <td>Dec 10</td>
+      <td>New telemetry service deployed to a staging cluster and confirmed to work</td>
+    </tr>
+    <tr>
+      <td>Dec 11, 2:23 PM</td>
+      <td>Change merged; deployment pipeline starts</td>
+    </tr>
+    <tr>
+      <td>2:51 PM to 3:20 PM</td>
+      <td>Change applied to all clusters</td>
+    </tr>
+    <tr>
+      <td>3:13 PM</td>
+      <td>Alerts fire</td>
+    </tr>
+    <tr>
+      <td>3:16 PM</td>
+      <td>Minor customer impact begins; root cause identified at the same time</td>
+    </tr>
+    <tr>
+      <td>3:27 PM</td>
+      <td>Traffic starts moving off the affected clusters</td>
+    </tr>
+    <tr>
+      <td>3:40 PM</td>
+      <td>Customer impact peaks</td>
+    </tr>
+    <tr>
+      <td>4:36 PM</td>
+      <td>First cluster recovered</td>
+    </tr>
+    <tr>
+      <td>7:38 PM</td>
+      <td>All clusters recovered</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The alerts fired three minutes before customers were affected, and the root cause was identified at 3:16 PM, the moment customer impact began. OpenAI also wrote that its tooling for detecting bad deployments caught the problem a few minutes before customer impact this time. Yet it took 1 hour 20 minutes from finding the cause to the first cluster’s recovery, and more than four hours to get every cluster back.</p>
+
+<div class="quote-box">
+  <p>That gap, between knowing the cause and being able to fix it, is the heart of this outage.</p>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="the-telemetry-rollout-that-took-down-the-api-server">The Telemetry Rollout That Took Down the API Server</h2>
+
+<p><br /></p>
+
+<h3 id="api-calls-from-every-node">API Calls from Every Node</h3>
+
+<p>OpenAI rolled the new telemetry service out for a closer look at the Kubernetes control plane, gathering its metrics in detail. The trouble was its configuration. It had each node, in every cluster, calling the Kubernetes API, and the bigger the cluster, the more each of those calls cost.</p>
+
+<p>As a cluster grows, the cost of a single call and the number of nodes sending it rise together, so the total load on the API server grows faster than the node count. In most of the large clusters this ended with the control plane down: thousands of nodes made those calls together, and the API servers could not take the load.</p>
+
+<p>In effect, a tool deployed to look into the control plane knocked the control plane over. OpenAI did not say exactly what API calls the nodes made, or in what form the telemetry service was deployed.</p>
+
+<p><br /></p>
+
+<h3 id="why-staging-did-not-show-it">Why Staging Did Not Show It</h3>
+
+<p>Staging gave no warning: the change ran on a staging cluster the day before and nothing went wrong. Only clusters past a certain size were hit. When a change’s load grows faster than the node count, being harmless on a small cluster does not make it safe on a large one. The write-up does not say how many nodes that “certain size” is, or how many clusters were affected.</p>
+
+<p>The review before the rollout was also looking elsewhere. OpenAI was worried about how much CPU and memory the telemetry service itself would use, and set its resource requests cluster by cluster; nobody estimated what the service would cost the API server. Once the rollout started, it was the service that was being watched, and the clusters’ health got too little of that attention.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="how-dns-tied-the-data-plane-to-the-control-plane">How DNS Tied the Data Plane to the Control Plane</h2>
+
+<p><br /></p>
+
+<h3 id="a-data-plane-designed-to-run-without-the-control-plane">A Data Plane Designed to Run Without the Control Plane</h3>
+
+<p>OpenAI had built its data plane, the part that serves user requests, so that it would not need the control plane. The write-up also notes that a Kubernetes data plane can run largely without the control plane. The principle of keeping the control plane out of the recovery path was set out in the us-east-1 post, so it is not repeated here.</p>
+
+<p>DNS was the exception. OpenAI relied on Kubernetes DNS for service discovery, and Kubernetes DNS depends on the control plane. Once the control plane went down, services could no longer find one another. A pod serving requests could still be alive, but to call another service it first had to resolve that service’s name.</p>
+
+<p><br /></p>
+
+<h3 id="where-cluster-dns-leans-on-the-api-server">Where Cluster DNS Leans on the API Server</h3>
+
+<p>OpenAI did not name its DNS server. Taking CoreDNS as an example of cluster DNS, the CoreDNS kubernetes plugin connects to the Kubernetes API, syncs objects through watches, and answers Service and Pod name queries from that data. Name resolution inside the cluster ultimately runs on information the API server hands out.</p>
+
+<p><img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794899025/kubernetes-control-plane-dns-dependency-openai-outage-1-architecture-en_ackeuq.png" alt="The name resolution path from a service Pod through the node DNS cache and cluster DNS server to kube-apiserver, and where it breaks when kube-apiserver is overloaded" /></p>
+
+<p><br /></p>
+
+<h3 id="twenty-minutes-on-dns-cache">Twenty Minutes on DNS Cache</h3>
+
+<p>Early in the outage this dependency did not show. While records remained in each node’s DNS cache, names kept resolving even with the API server down. Those records took about 20 minutes to expire one after another, and calls failed first in the services that had to query DNS afresh each time.</p>
+
+<p>Those 20 minutes cut both ways. Services held out that much longer, and the problem stayed out of sight that much longer. OpenAI wrote that this delay kept the rollout moving while nobody yet knew how far the problem reached. The timeline shows it as well: the alerts fired at 3:13 PM, but the change finished reaching every cluster at 3:20 PM.</p>
+
+<p>Things got worse when the caches ran dry. DNS server load went up several-fold, and an already overloaded control plane had still more to carry. The write-up does not say whether the node cache was NodeLocal DNSCache, or what <abbr title="time to live">TTL</abbr> it used.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="recovery-locked-out-by-the-control-plane">Recovery Locked Out by the Control Plane</h2>
+
+<p><br /></p>
+
+<h3 id="why-the-faulty-service-could-not-be-removed">Why the Faulty Service Could Not Be Removed</h3>
+
+<p>The cause had been identified at 3:16 PM, and the fix was clear: remove the telemetry service. But removing it required access to the Kubernetes API, that is, to the control plane, and the API server was overloaded by that very service. OpenAI calls this the “locked out effect” and names it as the reason recovery was so slow.</p>
+
+<p>Even with tooling to roll back a bad deployment, the rollback also has to go through the API server. The cause of the outage and the channel for fixing it sat in the same place.</p>
+
+<p><img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794899025/kubernetes-control-plane-dns-dependency-openai-outage-2-process-en_azgady.png" alt="Locked out: the telemetry service overloads kube-apiserver, and the request to remove it is blocked by the same kube-apiserver" /></p>
+
+<p><br /></p>
+
+<h3 id="three-ways-back-to-the-api-server">Three Ways Back to the API Server</h3>
+
+<p>OpenAI worked on three fronts at once.</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <thead>
+      <tr>
+        <th>Approach</th>
+        <th>Intended effect</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Shrink the clusters</td>
+        <td>Reduce the total load on the API server</td>
+      </tr>
+      <tr>
+        <td>Block network access to the Kubernetes admin API</td>
+        <td>Cut off new costly calls so the API server could catch up</td>
+      </tr>
+      <tr>
+        <td>Scale up the API servers</td>
+        <td>Add resources to work through the backlog and apply the fix</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>All three aimed at letting the API server take requests again. Opening a path to apply the fix came before the fix itself, removing the telemetry service.</p>
+
+<p><br /></p>
+
+<h3 id="the-rush-of-resource-downloads-after-access-returned">The Rush of Resource Downloads After Access Returned</h3>
+
+<p>Clusters began to recover as access to their API servers came back, and the first was back at 4:36 PM. Traffic that could be moved had been shifting to healthy clusters even earlier, since 3:27 PM.</p>
+
+<p>For some clusters, getting access back was not the end of it. Their services all reached for the resources they needed at the same moment and ran into resource limits, and people had to step in by hand. Every cluster was recovered by 7:38 PM. A burst of recovery work arriving all at once after the cause was gone became the next bottleneck, which also resembles the EC2 case in the us-east-1 post.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="five-follow-ups-from-openai">Five Follow-ups from OpenAI</h2>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 28%;">Item</th>
+      <th style="width: 72%;">What it covers</th>
+    </tr>
+    <tr>
+      <td>Stronger phased rollouts</td>
+      <td>Applied to every infrastructure configuration change, with continuous monitoring of cluster health, control plane included, not only of service workloads</td>
+    </tr>
+    <tr>
+      <td>Fault injection testing</td>
+      <td>Verify that the data plane holds out longer without the control plane, and that a bad change is detected and rolled back</td>
+    </tr>
+    <tr>
+      <td>Emergency control plane access</td>
+      <td>A break-glass way into the API server that still works when the data plane is crushing the control plane</td>
+    </tr>
+    <tr>
+      <td>Decoupling the data plane and control plane</td>
+      <td>Reduce service discovery's dependence on Kubernetes DNS, so that handling critical workloads does not rely on the control plane</td>
+    </tr>
+    <tr>
+      <td>Faster recovery</td>
+      <td>Cache what a cluster needs at startup and put dynamic rate limiters in front of it; rehearse swapping out a whole cluster fast, on a regular schedule</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>As I read it, four of the five answer one stage of the outage each:</p>
+
+<div class="table-comparison-container">
+  <table class="table-comparison">
+    <tr>
+      <th style="width: 50%;">Stage of the outage</th>
+      <th style="width: 50%;">Follow-up that answers it</th>
+    </tr>
+    <tr>
+      <td>Load that showed up only on large clusters</td>
+      <td>Phased rollouts and cluster health monitoring</td>
+    </tr>
+    <tr>
+      <td>The DNS dependency</td>
+      <td>Decoupling</td>
+    </tr>
+    <tr>
+      <td>Locked out</td>
+      <td>Emergency access</td>
+    </tr>
+    <tr>
+      <td>Resource downloads piling up during recovery</td>
+      <td>Faster recovery</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Fault injection is how those responses get tested before an outage, to see whether they actually work.</p>
+
+<p>OpenAI did not say how it will implement break-glass, or what it will replace service discovery with. The checks below are not an attempt to fill those gaps with guesses. They put the same questions to your own cluster.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="what-to-check-in-your-own-cluster">What to Check in Your Own Cluster</h2>
+
+<p>The items below are based on the official Kubernetes and CoreDNS documentation. As of November 2026 the latest Kubernetes release is 1.37.1, and API Priority and Fairness (v1.29) and NodeLocal DNSCache (v1.18), both covered below, went stable well before that. OpenAI’s cluster versions and APF configuration are not known, so this post makes no judgment on whether these settings would have prevented its outage.</p>
+
+<p><br /></p>
+
+<h3 id="apf-classification-and-metrics-for-node-agents">APF Classification and Metrics for Node Agents</h3>
+
+<p>API Priority and Fairness (APF) controls how the API server behaves under overload: it sorts requests into priority levels and gives each level a share of concurrency. It has been stable since v1.29 and is on by default. The default configuration puts leader election requests, built-in controller requests and requests from pods into separate priority levels. The documentation explains that, as a result, a single pod flooding the API server with requests cannot keep leader election or the built-in controllers from working.</p>
+
+<p>The default priority levels relevant here are these:</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <thead>
+      <tr>
+        <th>Priority level</th>
+        <th>Requests it receives</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>exempt</code></td>
+        <td>Handled at once, without flow control. The mandatory FlowSchema puts requests from the <code>system:masters</code> group here</td>
+      </tr>
+      <tr>
+        <td><code>node-high</code></td>
+        <td>Node health updates</td>
+      </tr>
+      <tr>
+        <td><code>system</code></td>
+        <td>Non-health requests from kubelets (the <code>system:nodes</code> group)</td>
+      </tr>
+      <tr>
+        <td><code>leader-election</code></td>
+        <td>Leader election requests from built-in controllers</td>
+      </tr>
+      <tr>
+        <td><code>workload-high</code></td>
+        <td>Other requests from built-in controllers</td>
+      </tr>
+      <tr>
+        <td><code>workload-low</code></td>
+        <td>Other service account requests. Controllers running in pods usually land here</td>
+      </tr>
+      <tr>
+        <td><code>global-default</code></td>
+        <td>All remaining traffic, such as interactive <code>kubectl</code> from unprivileged users</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>If an agent installed on every node calls the API with its own service account, those requests are classified into workload-low when the service account is outside <code class="language-plaintext highlighter-rouge">kube-system</code>. Among the default FlowSchemas, <code class="language-plaintext highlighter-rouge">kube-system-service-accounts</code> (matchingPrecedence 900) sends <code class="language-plaintext highlighter-rouge">kube-system</code> service accounts to workload-high, so an agent deployed in <code class="language-plaintext highlighter-rouge">kube-system</code> lands in the same level as the built-in controllers. Either way, kubelets and leader election stay protected in other levels, but the agent shares concurrency with the other requests in its own level.</p>
+
+<p>Nor does every request weigh the same. APF counts a list request that is estimated to return many objects as several seats (units of concurrency), in proportion to that estimate. OpenAI did not say what the nodes requested, but if it was a list returning many objects, it would take correspondingly many seats inside APF too.</p>
+
+<p>First, check the FlowSchemas and priority levels in the cluster.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl get flowschemas
+kubectl get prioritylevelconfigurations
+</code></pre></div></div>
+
+<p>A debug endpoint shows which FlowSchema and priority level each currently waiting or executing request was classified into. Adding <code class="language-plaintext highlighter-rouge">includeRequestDetails=1</code> also prints the requesting user name, the verb and the resource, so you can see what the agent’s service account requests, and how much. Access to this endpoint is granted through RBAC <code class="language-plaintext highlighter-rouge">nonResourceURLs</code>.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl get <span class="nt">--raw</span> <span class="s1">'/debug/api_priority_and_fairness/dump_requests?includeRequestDetails=1'</span>
+</code></pre></div></div>
+
+<p>Waiting, executing and rejected counts per priority level come from this endpoint.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl get <span class="nt">--raw</span> /debug/api_priority_and_fairness/dump_priority_levels
+</code></pre></div></div>
+
+<p>If the agent’s expensive requests can take the share of other requests in the same level, consider isolating them. The Good practices section of the APF documentation gives an example: create a FlowSchema that matches only that request’s subject, verb and resource, and send it to a priority level with little concurrency. The new FlowSchema’s <code class="language-plaintext highlighter-rouge">matchingPrecedence</code> must be lower than that of the FlowSchema now classifying the agent, so that it matches first (<code class="language-plaintext highlighter-rouge">service-accounts</code> is 9000, <code class="language-plaintext highlighter-rouge">kube-system-service-accounts</code> is 900). The catch-all level in the documentation’s example has no queue and rejects overflow immediately with HTTP 429, so first check that the agent retries properly when it receives a 429. Decide which verbs and resources to isolate from the <code class="language-plaintext highlighter-rouge">dump_requests</code> output above.</p>
+
+<p>These metrics show whether APF is rejecting or delaying requests.</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 50%;">Metric</th>
+      <th style="width: 50%;">Meaning</th>
+    </tr>
+    <tr>
+      <td><code>apiserver_flowcontrol_rejected_requests_total</code></td>
+      <td>Rejected requests, labeled <code>flow_schema</code>, <code>priority_level</code> and <code>reason</code>. The reason is <code>queue-full</code>, <code>concurrency-limit</code>, <code>time-out</code> or <code>cancelled</code></td>
+    </tr>
+    <tr>
+      <td><code>apiserver_flowcontrol_current_inqueue_requests</code></td>
+      <td>Requests waiting in a queue right now</td>
+    </tr>
+    <tr>
+      <td><code>apiserver_flowcontrol_request_wait_duration_seconds</code></td>
+      <td>How long requests waited in a queue</td>
+    </tr>
+    <tr>
+      <td><code>apiserver_flowcontrol_priority_level_seat_utilization</code></td>
+      <td>Seat utilization per priority level</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>If you collect them with Prometheus, break rejections down by priority level and reason.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>sum by (priority_level, reason) (rate(apiserver_flowcontrol_rejected_requests_total[5m]))
+</code></pre></div></div>
+
+<p><br /></p>
+
+<h3 id="emergency-access-and-the-exempt-priority-level">Emergency Access and the exempt Priority Level</h3>
+
+<p>OpenAI’s third follow-up is an emergency path to the API server that works even while the data plane is pressuring the control plane. It did not say how it will build one, so this section stays at the level of principle.</p>
+
+<p>Inside APF, the place for such a path is the mandatory <code class="language-plaintext highlighter-rouge">exempt</code> priority level. Requests classified as exempt are not subject to flow control and are always handled at once. The mandatory <code class="language-plaintext highlighter-rouge">exempt</code> FlowSchema puts requests from the <code class="language-plaintext highlighter-rouge">system:masters</code> group there, and other FlowSchemas can send other requests to exempt as well.</p>
+
+<p>Confirm ahead of time that requests sent with the emergency credentials really are classified as exempt. Every response from an API server with APF enabled carries the <code class="language-plaintext highlighter-rouge">X-Kubernetes-PF-FlowSchema-UID</code> and <code class="language-plaintext highlighter-rouge">X-Kubernetes-PF-PriorityLevel-UID</code> headers. The headers hold only UIDs, so match them to names with these commands.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl get flowschemas <span class="nt">-o</span> custom-columns<span class="o">=</span><span class="s2">"uid:{metadata.uid},name:{metadata.name}"</span>
+kubectl get prioritylevelconfigurations <span class="nt">-o</span> custom-columns<span class="o">=</span><span class="s2">"uid:{metadata.uid},name:{metadata.name}"</span>
+</code></pre></div></div>
+
+<div class="info-box info-box-warning-not-check">
+  <div class="info-box-title">Decide these along with exempt</div>
+  <ul>
+    <li>exempt is where APF's protection is skipped. The more subjects sent there, the weaker that protection becomes under overload, so keep it narrow, for the emergency credentials only. In an example that sends unauthenticated health checks to exempt, the documentation also warns that anyone could then send requests with no limit on volume, and says to block access from outside.</li>
+    <li>APF decides the order and concurrency of requests the API server has already received. It does not help when the API server itself has run out of resources or cannot be reached over the network. Scaling up the API servers and blocking network access to the admin API, both of which OpenAI used during the outage, are measures outside APF.</li>
+    <li>If blocking network access to the admin API is one of your responses, decide at the same time that the emergency path's source stays an exception to the block. If the block rule cuts off the emergency path too, the locked-out cycle repeats itself.</li>
+    <li>Write the emergency procedure into a runbook, and record the date it was last run end to end. What belongs in a runbook is covered in <a href="/category/troubleshooting/runbook-toil-automation-guide/">From Runbook to Automation: Measuring Toil, Writing Steps Safe to Rerun</a>.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h3 id="coredns-behavior-during-an-api-server-outage">CoreDNS Behavior During an API Server Outage</h3>
+
+<p>On startup, the CoreDNS kubernetes plugin connects to the Kubernetes API and holds off serving DNS for up to 5 seconds, until it has synced all objects through watches. If that does not finish in time, it starts serving DNS while it keeps trying to connect and sync, and answers SERVFAIL to queries for Kubernetes records that are not synced yet. The wait is set with <code class="language-plaintext highlighter-rouge">startup_timeout</code>, which defaults to 5 seconds.</p>
+
+<p>Applied to an outage, this means a CoreDNS pod that starts while the API server cannot respond may return SERVFAIL for in-cluster name queries. Scaling out CoreDNS because DNS throughput looks short, or changing its configuration and restarting it, can widen resolution failures during an outage. In the DNS outage procedure of your runbook, put a step that checks API server health before anyone touches CoreDNS.</p>
+
+<p>Conversely, how long an already-synced CoreDNS keeps answering after losing its API connection is not documented. That is something to test directly with fault injection, OpenAI’s second follow-up: in a test cluster, cut the connection between CoreDNS and the API server and measure how long in-cluster names keep resolving.</p>
+
+<p>Check the current settings in CoreDNS’s Corefile. The command below covers the case where the Corefile lives in the <code class="language-plaintext highlighter-rouge">coredns</code> ConfigMap in <code class="language-plaintext highlighter-rouge">kube-system</code>; its location and name can differ with how CoreDNS was deployed.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>kubectl <span class="nt">-n</span> kube-system get configmap coredns <span class="nt">-o</span> yaml
+</code></pre></div></div>
+
+<p><br /></p>
+
+<h3 id="where-dns-is-cached-and-how">Where DNS Is Cached, and How</h3>
+
+<p>In this outage the DNS cache kept services running for 20 more minutes, and kept the rollout going for the same 20 minutes. Cache settings are best decided with both effects in view. These are the points on the cluster DNS path where caching happens:</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 24%;">Location</th>
+      <th style="width: 20%;">Setting</th>
+      <th style="width: 56%;">Documented behavior</th>
+    </tr>
+    <tr>
+      <td>CoreDNS kubernetes plugin</td>
+      <td><code>ttl</code></td>
+      <td>TTL attached to answers for cluster records. Default 5 seconds, range 0 to 3600 seconds; 0 means the answers are not cached</td>
+    </tr>
+    <tr>
+      <td>CoreDNS cache plugin</td>
+      <td><code>cache [TTL]</code></td>
+      <td>CoreDNS caches responses. The default maximum TTL is 3600 seconds for NOERROR and 1800 seconds for denial responses</td>
+    </tr>
+    <tr>
+      <td>CoreDNS cache plugin</td>
+      <td><code>serve_stale</code></td>
+      <td>Keeps serving expired entries for DURATION (default 1 hour), with a response TTL of 0</td>
+    </tr>
+    <tr>
+      <td>Node</td>
+      <td>NodeLocal DNSCache</td>
+      <td>Stable since v1.18. Runs a caching agent on every node as a DaemonSet; <code>cluster.local</code> cache misses go to the CoreDNS service</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The syntax of <code class="language-plaintext highlighter-rouge">serve_stale</code> is <code class="language-plaintext highlighter-rouge">serve_stale [DURATION] [REFRESH_MODE [VERIFY_TIMEOUT]]</code>. The default REFRESH_MODE, <code class="language-plaintext highlighter-rouge">immediate</code>, returns an expired entry right away, while <code class="language-plaintext highlighter-rouge">verify</code> first checks that the entry still cannot be fetched from the source. VERIFY_TIMEOUT applies only with <code class="language-plaintext highlighter-rouge">verify</code> and is the longest wait for the source’s answer. Note that VERIFY_TIMEOUT arrived in CoreDNS v1.14.4 and the kubernetes plugin’s <code class="language-plaintext highlighter-rouge">startup_timeout</code> in v1.12.3, so neither is available in older CoreDNS. The example below shows where each setting goes in a Corefile; the values are not recommendations.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>.:53 {
+    kubernetes cluster.local in-addr.arpa ip6.arpa {
+        ttl 30
+        startup_timeout 5s
+    }
+    cache 30 {
+        serve_stale 1h verify
+    }
+    forward . /etc/resolv.conf
+}
+</code></pre></div></div>
+
+<p>Points to weigh when choosing the settings:</p>
+
+<ul>
+  <li>The NodeLocal DNSCache agent does not watch Kubernetes objects. But <code class="language-plaintext highlighter-rouge">cluster.local</code> cache misses go to CoreDNS, and CoreDNS relies on the API server. A node cache leaves the dependency where it was; only how long things hold out changes.</li>
+  <li>A long <code class="language-plaintext highlighter-rouge">serve_stale</code> stretches how long you hold out during a control plane outage, but, as in the OpenAI case, the problem shows up later. The documentation says only that in <code class="language-plaintext highlighter-rouge">verify</code> mode an expired entry is not served when a fresh answer can be obtained from the source. While the source is unreachable, CoreDNS cannot tell whether the stale address it serves is still correct either, so test it in your own environment before turning it on.</li>
+  <li>Whatever the cache lifetime, when watching a rollout, look at API server metrics directly and not only at service health. The API server may already be overloaded while the cache is hiding the impact.</li>
+  <li>Put into CoreDNS capacity planning that DNS server load can jump several-fold when caches empty at once, which is what OpenAI went through.</li>
+</ul>
+
+<p><br /></p>
+
+<h3 id="deploy-gates-that-watch-api-server-metrics">Deploy Gates That Watch API Server Metrics</h3>
+
+<p>Carried into your own deployment process, OpenAI’s first follow-up comes out like this:</p>
+
+<ul>
+  <li>For changes that land on every node (DaemonSets, node agent configuration), review the API call pattern as well as the resource requests. Check whether the cost of a request grows as nodes are added.</li>
+  <li>If staging is smaller than the production clusters, passing staging is not enough. When splitting the rollout into stages, give the largest cluster a stage of its own, and move on only after checking that stage’s API server metrics.</li>
+  <li>The metrics to gate each stage on are the APF rejections, queue length and wait time from the table above. Stop when they worsen, even if the deployed service itself is healthy.</li>
+  <li>The APF documentation explains that when rejections start across several priority levels without a large change in workload, the problem may be the control plane’s own performance rather than the workload or the APF configuration. If rejections climb right after a rollout even in levels unrelated to it, read that as a sign the whole control plane is under pressure, and do not advance to the next stage.</li>
+</ul>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>The OpenAI outage started with telemetry meant to observe the control plane. Every node sent API calls that grew more expensive with cluster size, which brought down the API servers of the large clusters, and the data plane, designed to run independently of the control plane, was tied to it through DNS. Node DNS caches hid that dependency for 20 minutes, and the rollout kept going in the meantime. The cause was found at 3:16 PM, but fixing it required the very API server that was overloaded.</p>
+
+<p>The principle from the us-east-1 post was to keep the control plane out of the recovery path. This outage shows where to look when applying that principle inside a cluster: whether the control plane is hiding in the everyday traffic path (DNS), whether a way to reach the control plane survives overload (APF exempt and break-glass), and what you miss while the cache keeps things running (deploy gates).</p>
+
+<p>This write-up is also a public postmortem, with a timeline, a cause, a recovery and follow-ups. How to record an outage in your own environment in the same form is covered in <a href="/category/troubleshooting/postmortem-blameless-root-cause-analysis-guide/">How to Write a Postmortem: Blameless Practice and Root Cause Analysis</a>.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+
+<ul>
+  <li><a href="https://status.openai.com/incidents/ctrsv3lwd797/write-up">API, ChatGPT &amp; Sora Facing Issues (OpenAI Status write-up)</a></li>
+  <li><a href="https://kubernetes.io/docs/concepts/cluster-administration/flow-control/">API Priority and Fairness</a></li>
+  <li><a href="https://kubernetes.io/docs/reference/debug-cluster/flow-control/">Flow control (Kubernetes debug reference)</a></li>
+  <li><a href="https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/">Using NodeLocal DNSCache in Kubernetes Clusters</a></li>
+  <li><a href="https://coredns.io/plugins/cache/">CoreDNS cache plugin</a></li>
+  <li><a href="https://coredns.io/plugins/kubernetes/">CoreDNS kubernetes plugin</a></li>
+  <li><a href="https://kubernetes.io/releases/">Kubernetes Releases</a></li>
+  <li><a href="/category/troubleshooting/aws-us-east-1-outage-failover-blockers/">Failover Blockers in the us-east-1 Outage: DynamoDB, Temporal, Aurora</a></li>
+  <li><a href="/category/troubleshooting/runbook-toil-automation-guide/">From Runbook to Automation: Measuring Toil, Writing Steps Safe to Rerun</a></li>
+  <li><a href="/category/troubleshooting/postmortem-blameless-root-cause-analysis-guide/">How to Write a Postmortem: Blameless Practice and Root Cause Analysis</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/data-engineering/apache-spark/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1755584225/apache-spark-1_cfwqma.png" alt="Apache Spark Complete Guide for Big Data Processing">
+                                    
+                                    <h3>Apache Spark Complete Guide for Big Data Processing</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/data-engineering/airflow/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767852742/airflow-1_k0rziq.png" alt="What is Apache Airflow and How to Install It?">
+                                    
+                                    <h3>What is Apache Airflow and How to Install It?</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/cicd/git-merge-vs-rebase/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1745823787/git-rebase-merge_acw1he.png" alt="Understanding Git Merge vs Rebase">
+                                    
+                                    <h3>Understanding Git Merge vs Rebase</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="24">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/kubernetes/building-public-helm-chart-repository/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1776654418/building-public-helm-chart-repo-1_rx7dd0.png" alt="Building a Public Helm Chart Repository: From Local Chart to ArtifactHub">
+                
+            </div>
+            <h3 class="title">Building a Public Helm Chart Repository: From Local Chart to ArtifactHub</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;In December 2024 a telemetry rollout overloaded the Kubernetes API servers behind OpenAI's API, ChatGPT and Sora, and DNS tied the data plane to them. This post follows the write-up, then lists checks for your own cluster: APF, emergency access, CoreDNS behavior, DNS caching and deploy gates.&quot;%20https://somaz.blog/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/%20via%20&#64;&hashtags=kube-apiserver,coredns,control-plane,dns,api-priority-and-fairness,kubernetes,postmortem,incident-response,sre,troubleshooting"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "Why Services Stopped with the Control Plane: DNS in the OpenAI Outage",
+            "alternativeHeadline": "A telemetry rollout overloaded kube-apiserver, DNS tied the data plane to it, and removing the rollout needed that same API server",
+            "description": "In December 2024 a telemetry rollout overloaded the Kubernetes API servers behind OpenAI's API, ChatGPT and Sora, and DNS tied the data plane to them. This post follows the write-up, then lists checks for your own cluster: APF, emergency access, CoreDNS behavior, DNS caching and deploy gates.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1794898261/kubernetes-control-plane-dns-dependency-openai-outage-dark_kv4ora.png",
+            "url": "https://somaz.blog/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/",
+            "mainEntityOfPage": "https://somaz.blog/category/troubleshooting/kubernetes-control-plane-dns-dependency-openai-outage/",
+            "articleBody": "Table of Contents Overview The December 2024 OpenAI Outage The Telemetry Rollout That Took Down the API Server How DNS Tied the Data Plane to the Control Plane Recovery Locked Out by the Control Plane Five Follow-ups from OpenAI What to Check in Your Own Cluster Conclusion References Overview For more than four hours on December 11, 2024, OpenAI’s API, ChatGPT and Sora were badly degraded or not available at all. The cause was neither a security incident nor a product launch. It was an internal change that deployed a new telemetry service to every cluster. That telemetry overloaded the Kubernetes API servers until they went down, and service traffic that was expected to keep running regardless of the control plane stopped along with them. Failover Blockers in the us-east-1 Outage covered AWS’s principle (REL11-BP04) of relying on the data plane rather than the control plane during recovery. This post applies the same distinction inside a Kubernetes cluster. OpenAI designed its data plane to run without the control plane, but DNS tied the two together, and fixing the problem needed that very control plane. The post walks through the sequence in OpenAI’s public write-up, then sets out what to check in your own cluster, based on the official Kubernetes and CoreDNS documentation: APF classification and metrics, emergency access paths, CoreDNS behavior during an API server outage, DNS cache settings and deploy gates. Every time and figure below is one the write-up states, and all times are PST. What OpenAI did not disclose (the kind of API calls the nodes made, the kind of DNS server and node cache, the cluster versions and so on) is left unfilled rather than guessed. The December 2024 OpenAI Outage Impact The outage ran from 3:16 PM to 7:38 PM, and throughout it every OpenAI service was badly degraded or unavailable. Each product recovered at a different time. Product Mostly recovered Fully recovered ChatGPT 5:45 PM 7:01 PM API 5:36 PM 7:38 PM (all models) Sora Not in the write-up 7:01 PM This change went out to every one of the hundreds of Kubernetes clusters OpenAI runs worldwide. Timeline Time What happened Dec 10 New telemetry service deployed to a staging cluster and confirmed to work Dec 11, 2:23 PM Change merged; deployment pipeline starts 2:51 PM to 3:20 PM Change applied to all clusters 3:13 PM Alerts fire 3:16 PM Minor customer impact begins; root cause identified at the same time 3:27 PM Traffic starts moving off the affected clusters 3:40 PM Customer impact peaks 4:36 PM First cluster recovered 7:38 PM All clusters recovered The alerts fired three minutes before customers were affected, and the root cause was identified at 3:16 PM, the moment customer impact began. OpenAI also wrote that its tooling for detecting bad deployments caught the problem a few minutes before customer impact this time. Yet it took 1 hour 20 minutes from finding the cause to the first cluster’s recovery, and more than four hours to get every cluster back. That gap, between knowing the cause and being able to fix it, is the heart of this outage. The Telemetry Rollout That Took Down the API Server API Calls from Every Node OpenAI rolled the new telemetry service out for a closer look at the Kubernetes control plane, gathering its metrics in detail. The trouble was its configuration. It had each node, in every cluster, calling the Kubernetes API, and the bigger the cluster, the more each of those calls cost. As a cluster grows, the cost of a single call and the number of nodes sending it rise together, so the total load on the API server grows faster than the node count. In most of the large clusters this ended with the control plane down: thousands of nodes made those calls together, and the API servers could not take the load. In effect, a tool deployed to look into the control plane knocked the control plane over. OpenAI did not say exactly what API calls the nodes made, or in what form the telemetry service was deployed. Why Staging Did Not Show It Staging gave no warning: the change ran on a staging cluster the day before and nothing went wrong. Only clusters past a certain size were hit. When a change’s load grows faster than the node count, being harmless on a small cluster does not make it safe on a large one. The write-up does not say how many nodes that “certain size” is, or how many clusters were affected. The review before the rollout was also looking elsewhere. OpenAI was worried about how much CPU and memory the telemetry service itself would use, and set its resource requests cluster by cluster; nobody estimated what the service would cost the API server. Once the rollout started, it was the service that was being watched, and the clusters’ health got too little of that attention. How DNS Tied the Data Plane to the Control Plane A Data Plane Designed to Run Without the Control Plane OpenAI had built its data plane, the part that serves user requests, so that it would not need the control plane. The write-up also notes that a Kubernetes data plane can run largely without the control plane. The principle of keeping the control plane out of the recovery path was set out in the us-east-1 post, so it is not repeated here. DNS was the exception. OpenAI relied on Kubernetes DNS for service discovery, and Kubernetes DNS depends on the control plane. Once the control plane went down, services could no longer find one another. A pod serving requests could still be alive, but to call another service it first had to resolve that service’s name. Where Cluster DNS Leans on the API Server OpenAI did not name its DNS server. Taking CoreDNS as an example of cluster DNS, the CoreDNS kubernetes plugin connects to the Kubernetes API, syncs objects through watches, and answers Service and Pod name queries from that data. Name resolution inside the cluster ultimately runs on information the API server hands out. Twenty Minutes on DNS Cache Early in the outage this dependency did not show. While records remained in each node’s DNS cache, names kept resolving even with the API server down. Those records took about 20 minutes to expire one after another, and calls failed first in the services that had to query DNS afresh each time. Those 20 minutes cut both ways. Services held out that much longer, and the problem stayed out of sight that much longer. OpenAI wrote that this delay kept the rollout moving while nobody yet knew how far the problem reached. The timeline shows it as well: the alerts fired at 3:13 PM, but the change finished reaching every cluster at 3:20 PM. Things got worse when the caches ran dry. DNS server load went up several-fold, and an already overloaded control plane had still more to carry. The write-up does not say whether the node cache was NodeLocal DNSCache, or what TTL it used. Recovery Locked Out by the Control Plane Why the Faulty Service Could Not Be Removed The cause had been identified at 3:16 PM, and the fix was clear: remove the telemetry service. But removing it required access to the Kubernetes API, that is, to the control plane, and the API server was overloaded by that very service. OpenAI calls this the “locked out effect” and names it as the reason recovery was so slow. Even with tooling to roll back a bad deployment, the rollback also has to go through the API server. The cause of the outage and the channel for fixing it sat in the same place. Three Ways Back to the API Server OpenAI worked on three fronts at once. Approach Intended effect Shrink the clusters Reduce the total load on the API server Block network access to the Kubernetes admin API Cut off new costly calls so the API server could catch up Scale up the API servers Add resources to work through the backlog and apply the fix All three aimed at letting the API server take requests again. Opening a path to apply the fix came before the fix itself, removing the telemetry service. The Rush of Resource Downloads After Access Returned Clusters began to recover as access to their API servers came back, and the first was back at 4:36 PM. Traffic that could be moved had been shifting to healthy clusters even earlier, since 3:27 PM. For some clusters, getting access back was not the end of it. Their services all reached for the resources they needed at the same moment and ran into resource limits, and people had to step in by hand. Every cluster was recovered by 7:38 PM. A burst of recovery work arriving all at once after the cause was gone became the next bottleneck, which also resembles the EC2 case in the us-east-1 post. Five Follow-ups from OpenAI Item What it covers Stronger phased rollouts Applied to every infrastructure configuration change, with continuous monitoring of cluster health, control plane included, not only of service workloads Fault injection testing Verify that the data plane holds out longer without the control plane, and that a bad change is detected and rolled back Emergency control plane access A break-glass way into the API server that still works when the data plane is crushing the control plane Decoupling the data plane and control plane Reduce service discovery's dependence on Kubernetes DNS, so that handling critical workloads does not rely on the control plane Faster recovery Cache what a cluster needs at startup and put dynamic rate limiters in front of it; rehearse swapping out a whole cluster fast, on a regular schedule As I read it, four of the five answer one stage of the outage each: Stage of the outage Follow-up that answers it Load that showed up only on large clusters Phased rollouts and cluster health monitoring The DNS dependency Decoupling Locked out Emergency access Resource downloads piling up during recovery Faster recovery Fault injection is how those responses get tested before an outage, to see whether they actually work. OpenAI did not say how it will implement break-glass, or what it will replace service discovery with. The checks below are not an attempt to fill those gaps with guesses. They put the same questions to your own cluster. What to Check in Your Own Cluster The items below are based on the official Kubernetes and CoreDNS documentation. As of November 2026 the latest Kubernetes release is 1.37.1, and API Priority and Fairness (v1.29) and NodeLocal DNSCache (v1.18), both covered below, went stable well before that. OpenAI’s cluster versions and APF configuration are not known, so this post makes no judgment on whether these settings would have prevented its outage. APF Classification and Metrics for Node Agents API Priority and Fairness (APF) controls how the API server behaves under overload: it sorts requests into priority levels and gives each level a share of concurrency. It has been stable since v1.29 and is on by default. The default configuration puts leader election requests, built-in controller requests and requests from pods into separate priority levels. The documentation explains that, as a result, a single pod flooding the API server with requests cannot keep leader election or the built-in controllers from working. The default priority levels relevant here are these: Priority level Requests it receives exempt Handled at once, without flow control. The mandatory FlowSchema puts requests from the system:masters group here node-high Node health updates system Non-health requests from kubelets (the system:nodes group) leader-election Leader election requests from built-in controllers workload-high Other requests from built-in controllers workload-low Other service account requests. Controllers running in pods usually land here global-default All remaining traffic, such as interactive kubectl from unprivileged users If an agent installed on every node calls the API with its own service account, those requests are classified into workload-low when the service account is outside kube-system. Among the default FlowSchemas, kube-system-service-accounts (matchingPrecedence 900) sends kube-system service accounts to workload-high, so an agent deployed in kube-system lands in the same level as the built-in controllers. Either way, kubelets and leader election stay protected in other levels, but the agent shares concurrency with the other requests in its own level. Nor does every request weigh the same. APF counts a list request that is estimated to return many objects as several seats (units of concurrency), in proportion to that estimate. OpenAI did not say what the nodes requested, but if it was a list returning many objects, it would take correspondingly many seats inside APF too. First, check the FlowSchemas and priority levels in the cluster. kubectl get flowschemas kubectl get prioritylevelconfigurations A debug endpoint shows which FlowSchema and priority level each currently waiting or executing request was classified into. Adding includeRequestDetails=1 also prints the requesting user name, the verb and the resource, so you can see what the agent’s service account requests, and how much. Access to this endpoint is granted through RBAC nonResourceURLs. kubectl get --raw '/debug/api_priority_and_fairness/dump_requests?includeRequestDetails=1' Waiting, executing and rejected counts per priority level come from this endpoint. kubectl get --raw /debug/api_priority_and_fairness/dump_priority_levels If the agent’s expensive requests can take the share of other requests in the same level, consider isolating them. The Good practices section of the APF documentation gives an example: create a FlowSchema that matches only that request’s subject, verb and resource, and send it to a priority level with little concurrency. The new FlowSchema’s matchingPrecedence must be lower than that of the FlowSchema now classifying the agent, so that it matches first (service-accounts is 9000, kube-system-service-accounts is 900). The catch-all level in the documentation’s example has no queue and rejects overflow immediately with HTTP 429, so first check that the agent retries properly when it receives a 429. Decide which verbs and resources to isolate from the dump_requests output above. These metrics show whether APF is rejecting or delaying requests. Metric Meaning apiserver_flowcontrol_rejected_requests_total Rejected requests, labeled flow_schema, priority_level and reason. The reason is queue-full, concurrency-limit, time-out or cancelled apiserver_flowcontrol_current_inqueue_requests Requests waiting in a queue right now apiserver_flowcontrol_request_wait_duration_seconds How long requests waited in a queue apiserver_flowcontrol_priority_level_seat_utilization Seat utilization per priority level If you collect them with Prometheus, break rejections down by priority level and reason. sum by (priority_level, reason) (rate(apiserver_flowcontrol_rejected_requests_total[5m])) Emergency Access and the exempt Priority Level OpenAI’s third follow-up is an emergency path to the API server that works even while the data plane is pressuring the control plane. It did not say how it will build one, so this section stays at the level of principle. Inside APF, the place for such a path is the mandatory exempt priority level. Requests classified as exempt are not subject to flow control and are always handled at once. The mandatory exempt FlowSchema puts requests from the system:masters group there, and other FlowSchemas can send other requests to exempt as well. Confirm ahead of time that requests sent with the emergency credentials really are classified as exempt. Every response from an API server with APF enabled carries the X-Kubernetes-PF-FlowSchema-UID and X-Kubernetes-PF-PriorityLevel-UID headers. The headers hold only UIDs, so match them to names with these commands. kubectl get flowschemas -o custom-columns=\"uid:{metadata.uid},name:{metadata.name}\" kubectl get prioritylevelconfigurations -o custom-columns=\"uid:{metadata.uid},name:{metadata.name}\" Decide these along with exempt exempt is where APF's protection is skipped. The more subjects sent there, the weaker that protection becomes under overload, so keep it narrow, for the emergency credentials only. In an example that sends unauthenticated health checks to exempt, the documentation also warns that anyone could then send requests with no limit on volume, and says to block access from outside. APF decides the order and concurrency of requests the API server has already received. It does not help when the API server itself has run out of resources or cannot be reached over the network. Scaling up the API servers and blocking network access to the admin API, both of which OpenAI used during the outage, are measures outside APF. If blocking network access to the admin API is one of your responses, decide at the same time that the emergency path's source stays an exception to the block. If the block rule cuts off the emergency path too, the locked-out cycle repeats itself. Write the emergency procedure into a runbook, and record the date it was last run end to end. What belongs in a runbook is covered in From Runbook to Automation: Measuring Toil, Writing Steps Safe to Rerun. CoreDNS Behavior During an API Server Outage On startup, the CoreDNS kubernetes plugin connects to the Kubernetes API and holds off serving DNS for up to 5 seconds, until it has synced all objects through watches. If that does not finish in time, it starts serving DNS while it keeps trying to connect and sync, and answers SERVFAIL to queries for Kubernetes records that are not synced yet. The wait is set with startup_timeout, which defaults to 5 seconds. Applied to an outage, this means a CoreDNS pod that starts while the API server cannot respond may return SERVFAIL for in-cluster name queries. Scaling out CoreDNS because DNS throughput looks short, or changing its configuration and restarting it, can widen resolution failures during an outage. In the DNS outage procedure of your runbook, put a step that checks API server health before anyone touches CoreDNS. Conversely, how long an already-synced CoreDNS keeps answering after losing its API connection is not documented. That is something to test directly with fault injection, OpenAI’s second follow-up: in a test cluster, cut the connection between CoreDNS and the API server and measure how long in-cluster names keep resolving. Check the current settings in CoreDNS’s Corefile. The command below covers the case where the Corefile lives in the coredns ConfigMap in kube-system; its location and name can differ with how CoreDNS was deployed. kubectl -n kube-system get configmap coredns -o yaml Where DNS Is Cached, and How In this outage the DNS cache kept services running for 20 more minutes, and kept the rollout going for the same 20 minutes. Cache settings are best decided with both effects in view. These are the points on the cluster DNS path where caching happens: Location Setting Documented behavior CoreDNS kubernetes plugin ttl TTL attached to answers for cluster records. Default 5 seconds, range 0 to 3600 seconds; 0 means the answers are not cached CoreDNS cache plugin cache [TTL] CoreDNS caches responses. The default maximum TTL is 3600 seconds for NOERROR and 1800 seconds for denial responses CoreDNS cache plugin serve_stale Keeps serving expired entries for DURATION (default 1 hour), with a response TTL of 0 Node NodeLocal DNSCache Stable since v1.18. Runs a caching agent on every node as a DaemonSet; cluster.local cache misses go to the CoreDNS service The syntax of serve_stale is serve_stale [DURATION] [REFRESH_MODE [VERIFY_TIMEOUT]]. The default REFRESH_MODE, immediate, returns an expired entry right away, while verify first checks that the entry still cannot be fetched from the source. VERIFY_TIMEOUT applies only with verify and is the longest wait for the source’s answer. Note that VERIFY_TIMEOUT arrived in CoreDNS v1.14.4 and the kubernetes plugin’s startup_timeout in v1.12.3, so neither is available in older CoreDNS. The example below shows where each setting goes in a Corefile; the values are not recommendations. .:53 { kubernetes cluster.local in-addr.arpa ip6.arpa { ttl 30 startup_timeout 5s } cache 30 { serve_stale 1h verify } forward . /etc/resolv.conf } Points to weigh when choosing the settings: The NodeLocal DNSCache agent does not watch Kubernetes objects. But cluster.local cache misses go to CoreDNS, and CoreDNS relies on the API server. A node cache leaves the dependency where it was; only how long things hold out changes. A long serve_stale stretches how long you hold out during a control plane outage, but, as in the OpenAI case, the problem shows up later. The documentation says only that in verify mode an expired entry is not served when a fresh answer can be obtained from the source. While the source is unreachable, CoreDNS cannot tell whether the stale address it serves is still correct either, so test it in your own environment before turning it on. Whatever the cache lifetime, when watching a rollout, look at API server metrics directly and not only at service health. The API server may already be overloaded while the cache is hiding the impact. Put into CoreDNS capacity planning that DNS server load can jump several-fold when caches empty at once, which is what OpenAI went through. Deploy Gates That Watch API Server Metrics Carried into your own deployment process, OpenAI’s first follow-up comes out like this: For changes that land on every node (DaemonSets, node agent configuration), review the API call pattern as well as the resource requests. Check whether the cost of a request grows as nodes are added. If staging is smaller than the production clusters, passing staging is not enough. When splitting the rollout into stages, give the largest cluster a stage of its own, and move on only after checking that stage’s API server metrics. The metrics to gate each stage on are the APF rejections, queue length and wait time from the table above. Stop when they worsen, even if the deployed service itself is healthy. The APF documentation explains that when rejections start across several priority levels without a large change in workload, the problem may be the control plane’s own performance rather than the workload or the APF configuration. If rejections climb right after a rollout even in levels unrelated to it, read that as a sign the whole control plane is under pressure, and do not advance to the next stage. Conclusion The OpenAI outage started with telemetry meant to observe the control plane. Every node sent API calls that grew more expensive with cluster size, which brought down the API servers of the large clusters, and the data plane, designed to run independently of the control plane, was tied to it through DNS. Node DNS caches hid that dependency for 20 minutes, and the rollout kept going in the meantime. The cause was found at 3:16 PM, but fixing it required the very API server that was overloaded. The principle from the us-east-1 post was to keep the control plane out of the recovery path. This outage shows where to look when applying that principle inside a cluster: whether the control plane is hiding in the everyday traffic path (DNS), whether a way to reach the control plane survives overload (APF exempt and break-glass), and what you miss while the cache keeps things running (deploy gates). This write-up is also a public postmortem, with a timeline, a cause, a recovery and follow-ups. How to record an outage in your own environment in the same form is covered in How to Write a Postmortem: Blameless Practice and Root Cause Analysis. References API, ChatGPT &amp; Sora Facing Issues (OpenAI Status write-up) API Priority and Fairness Flow control (Kubernetes debug reference) Using NodeLocal DNSCache in Kubernetes Clusters CoreDNS cache plugin CoreDNS kubernetes plugin Kubernetes Releases Failover Blockers in the us-east-1 Outage: DynamoDB, Temporal, Aurora From Runbook to Automation: Measuring Toil, Writing Steps Safe to Rerun How to Write a Postmortem: Blameless Practice and Root Cause Analysis",
+            "wordCount": 4360,
+            "inLanguage": "en",
+            "datePublished": "2026-12-07T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Troubleshooting",
+            "keywords": ["kube-apiserver","coredns","control-plane","dns","api-priority-and-fairness","kubernetes","postmortem","incident-response","sre","troubleshooting"]
+        }
+        </script>
+    </body>
+</html>

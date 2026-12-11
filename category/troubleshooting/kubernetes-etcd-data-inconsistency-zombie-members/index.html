@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+
+    <title>Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members | somaz</title>
+    <meta name="description" content="Two etcd write-ups show member disks diverging while a healthy majority kept answering: v3.5.0-v3.5.2 data inconsistency and zombie members on the 3.6 upgrad...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="etcd, raft, data-corruption, zombie-member, kubespray, upgrade, kubernetes, postmortem, incident-response, sre, troubleshooting">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members | somaz">
+    <meta name="twitter:description" content="Two etcd write-ups show member disks diverging while a healthy majority kept answering: v3.5.0-v3.5.2 data inconsistency and zombie members on the 3.6 upgrad...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1794904765/kubernetes-etcd-data-inconsistency-zombie-members-cards_cv3pyg.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/">
+    <meta property="og:title" content="Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1794904765/kubernetes-etcd-data-inconsistency-zombie-members-cards_cv3pyg.png">
+    <meta property="og:description" content="Two etcd write-ups show member disks diverging while a healthy majority kept answering: v3.5.0-v3.5.2 data inconsistency and zombie members on the 3.6 upgrad...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-09T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-09T00:00:00+00:00">
+                            
+
+
+December 9, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>28 min to read</span>
+                </p>
+                <h1 class="post-title">Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members</h1>
+                <p class="post-subtitle">Raft agreed on the log both times, yet a crashed v3.5 member skipped a committed write and a 3.6 upgrade revived members removed long ago</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794904765/kubernetes-etcd-data-inconsistency-zombie-members-cards_cv3pyg.png" alt="Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="table-of-contents">Table of Contents</h2>
+
+<ol>
+  <li><a href="#overview">Overview</a></li>
+  <li><a href="#two-pairs-of-records-that-must-agree">Two Pairs of Records That Must Agree</a></li>
+  <li><a href="#case-1-data-that-drifted-apart-in-v350-to-v352">Case 1: Data That Drifted Apart in v3.5.0 to v3.5.2</a></li>
+  <li><a href="#case-2-zombie-members-revived-by-the-36-upgrade">Case 2: Zombie Members Revived by the 3.6 Upgrade</a></li>
+  <li><a href="#the-two-cases-side-by-side">The Two Cases Side by Side</a></li>
+  <li><a href="#why-a-healthy-majority-revealed-neither-problem">Why a Healthy Majority Revealed Neither Problem</a></li>
+  <li><a href="#what-to-check-in-a-kubespray-on-premises-cluster">What to Check in a kubespray On-Premises Cluster</a></li>
+  <li><a href="#conclusion">Conclusion</a></li>
+  <li><a href="#references">References</a></li>
+</ol>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<p>Run etcd with three members and the cluster survives losing one of them, because the two that remain still make a majority. Odd member counts and the rule of keeping a majority alive both rest on that premise.</p>
+
+<div class="quote-box">
+  <p>A surviving majority means the members agreed on the same log. It does not mean the state left on each member's disk is the same.</p>
+</div>
+
+<p><br /></p>
+
+<p>Two documents published by the etcd project show that difference. One is the postmortem of a bug in v3.5.0 through v3.5.2 that could leave data out of step between members. The other is a post on the official SIG-etcd blog about zombie members: members removed long ago that come back when a cluster moves from v3.5 to v3.6. In the first case the data differed from member to member, in the second the membership did, and neither showed from the outside while the majority held and the cluster kept answering. After going through both cases, this post sets out what to check on an on-premises cluster <a href="/category/kubernetes/kubernetes-install-kubespray-2026/">built with kubespray</a>: the etcd version, the corrupt check settings, comparing hashes across members, and the order of a 3.6 upgrade, all taken from the official etcd, kubeadm and kubespray documentation and code.</p>
+
+<p>Dates and versions come only from the two documents, the etcd CHANGELOG and the GitHub records. What the sources leave out, such as how many clusters were affected, stays unfilled. Code defaults and the latest versions were checked as of 2026-11-17.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="two-pairs-of-records-that-must-agree">Two Pairs of Records That Must Agree</h2>
+
+<p><br /></p>
+
+<h3 id="the-consistent-index-between-wal-and-db">The Consistent Index Between WAL and DB</h3>
+
+<p>According to the postmortem’s background section, an etcd v3 member records its state on disk in two ways: as a log and as a database. The <abbr title="write ahead log">WAL</abbr> records every change to the state, one after another, and the DB holds the result of applying that history up to some point. How far into the WAL the DB has reached is stored in a metadata field called the consistent index (CI).</p>
+
+<p>When a member applies a WAL entry to its DB, the change and the CI have to be saved together, in one atomic step. A member that stops after saving only one of the two is left with a DB that disagrees with its own WAL:</p>
+
+<ul>
+  <li>Only the CI was saved: on restart the member treats the entry as already applied and skips the change.</li>
+  <li>Only the change was saved: the member runs the same entry a second time.</li>
+</ul>
+
+<p>The expectation that members fed the same log end up with the same DB contents depends on exactly this atomicity. When one member stops with a save half done, that member alone ends up in a different state from the others.</p>
+
+<p><br /></p>
+
+<h3 id="v2store-and-v3store-both-holding-membership">v2store and v3store, Both Holding Membership</h3>
+
+<p>Through v3.5, etcd kept the store left over from the v2 API (v2store) next to the store the v3 API uses (v3store), and membership was written to both. In that period etcd treated the v2store copy as the authoritative one, its source of truth for membership. v3.6, as part of retiring v2store step by step, hands that authority to v3store.</p>
+
+<p>The postmortem makes a point of saying that the v2 state v3.5 kept around played no part in the data inconsistency it describes. The two cases involve different records.</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 18%;">Record pair</th>
+      <th style="width: 28%;">What can disagree</th>
+      <th style="width: 30%;">When they disagree</th>
+      <th style="width: 24%;">Case</th>
+    </tr>
+    <tr>
+      <td>WAL and DB</td>
+      <td>The consistent index and the changes actually applied</td>
+      <td>A committed transaction is skipped or runs twice</td>
+      <td>Case 1 (v3.5.0 to v3.5.2)</td>
+    </tr>
+    <tr>
+      <td>v2store and v3store</td>
+      <td>Membership</td>
+      <td>A removed member reappears</td>
+      <td>Case 2 (3.5 to 3.6 upgrade)</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="case-1-data-that-drifted-apart-in-v350-to-v352">Case 1: Data That Drifted Apart in v3.5.0 to v3.5.2</h2>
+
+<p><br /></p>
+
+<h3 id="a-backend-hook-that-saved-the-consistent-index-first">A Backend Hook That Saved the Consistent Index First</h3>
+
+<p>The starting point was PR #12855, merged into v3.5.0. After that PR, the CI was no longer saved directly from various places in the code. A backend hook attached to transaction commits saved it instead. Gathering CI saves into one place was meant to leave less room for a missed save, but that change is what caused this bug.</p>
+
+<p>What the hook writes to the DB is the CI held in memory, and the apply flow raises that in-memory value before it applies an entry. The hook runs on every commit, and the apply flow is not the only source of commits. When a periodic commit lands in the middle of an apply, the raised CI reaches the DB while the change itself still exists only in memory.</p>
+
+<ol>
+  <li>The apply flow starts on a new entry and raises the in-memory CI.</li>
+  <li>A periodic commit runs in the meantime, and the hook writes the raised CI to the DB.</li>
+  <li>The apply flow saves the change, writing the same CI once more.</li>
+</ol>
+
+<p>In that order, from the end of step 2 to the end of step 3 the CI stored in the DB points at a change that has not been written yet.</p>
+
+<p><img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794907023/kubernetes-etcd-data-inconsistency-zombie-members-1-sequence-en_g3ga8q.png" alt="The apply flow raises the in-memory CI, a periodic commit's hook writes that CI to the DB first, and the apply flow later saves the change with the same CI, leaving a window between steps 2 and 3 where the DB holds only the CI" /></p>
+
+<p><br /></p>
+
+<h3 id="a-transaction-missing-only-on-the-crashed-member">A Transaction Missing Only on the Crashed Member</h3>
+
+<p>If the etcd process dies inside that window, the mismatch stays behind. The restarted member reads the CI in its DB, decides it had finished applying up to that entry, and never runs the change. The other members applied the same entry normally, so the crashed member is the only one missing a committed transaction.</p>
+
+<p>The reported cases and the reproduction shared one condition: the crash came while requests were piling up.</p>
+
+<ul>
+  <li>v3.5.0 also had a separate bug that could crash etcd, fixed by PR #13505. The postmortem says that fix shipped in v3.5.1, but CHANGELOG-3.5 lists the release-3.5 backport (PR #13541) under v3.5.2.</li>
+  <li>In every report, memory was tight enough that the etcd process died of OOM every so often.</li>
+  <li>To reproduce it, the team sent SIGKILL to a randomly chosen member while the cluster was kept under heavy load.</li>
+</ul>
+
+<p>The bug needed repeated crashes to surface, so by the time the postmortem was written the etcd team knew of no corruption report from a production environment. A public statement went out regardless, and the postmortem names users’ shaken confidence in etcd’s reliability as the largest consequence.</p>
+
+<p><br /></p>
+
+<h3 id="why-the-corrupt-check-missed-it">Why the Corrupt Check Missed It</h3>
+
+<p>Since v3.3, etcd had carried a corrupt check as an experimental feature: it looks for inconsistency by comparing the KV store’s hash across members. Each member returns its hash over the <code class="language-plaintext highlighter-rouge">HashKV</code> gRPC call, and a member that is missing a change returns a different one. The postmortem explains why it still did not catch this problem:</p>
+
+<ul>
+  <li>A single member has nothing to compare its hash with. etcd also had no way to check a member’s DB against its own WAL, so in that setup a mismatch could go unnoticed indefinitely.</li>
+  <li>With several members, the startup check (<code class="language-plaintext highlighter-rouge">--experimental-initial-corrupt-check</code>) and the periodic check (<code class="language-plaintext highlighter-rouge">--experimental-corrupt-check-time</code>) compared the member’s own hash with the <code class="language-plaintext highlighter-rouge">HashKV</code> responses of the others. When a peer failed to answer, though, the comparison was skipped and the check passed.</li>
+  <li>Even with an answer, the comparison only counts between hashes at the same revision. A member that has fallen behind, or whose revision numbers have already drifted, may not hold that revision, which left a single moment when the check could be trusted to expose this bug: the crashed member’s own restart.</li>
+  <li>Nobody had even that check on, since corruption detection had sat in experimental status since v3.3. Each reported case had been found by a person rather than by etcd, which left the team almost unable to reproduce any of them.</li>
+</ul>
+
+<p><br /></p>
+
+<h3 id="timeline">Timeline</h3>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 24%;">Date</th>
+      <th style="width: 76%;">What happened</th>
+    </tr>
+    <tr>
+      <td>2021-05-08</td>
+      <td>PR #12855 (backend hook), the cause, merged</td>
+    </tr>
+    <tr>
+      <td>2021-06-16</td>
+      <td>v3.5.0, carrying the bug, released</td>
+    </tr>
+    <tr>
+      <td>2021-12-01</td>
+      <td>Data corruption reported (#13514)</td>
+    </tr>
+    <tr>
+      <td>2022-01-28</td>
+      <td>Data corruption reported (#13654)</td>
+    </tr>
+    <tr>
+      <td>2022-03-08</td>
+      <td>Data corruption reported (#13766)</td>
+    </tr>
+    <tr>
+      <td>2022-03-25</td>
+      <td>Corruption confirmed by a maintainer in #13766</td>
+    </tr>
+    <tr>
+      <td>2022-03-29</td>
+      <td>Statement sent to the etcd-dev and Kubernetes dev mailing lists</td>
+    </tr>
+    <tr>
+      <td>2022-04-13</td>
+      <td>v3.5.3, carrying the fix, released</td>
+    </tr>
+    <tr>
+      <td>2022-04-20</td>
+      <td>Postmortem written</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The #13654 date is when the GitHub issue was opened. The v3.5.3 date comes from CHANGELOG-3.5 and the GitHub release record; the postmortem’s own timeline table puts it at 2022-04-24.</p>
+
+<p><img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794907025/kubernetes-etcd-data-inconsistency-zombie-members-2-timeline-en_oi1ebh.png" alt="Timeline of nine dates from the PR #12855 merge on 2021-05-08 to the postmortem on 2022-04-20, grouped as cause, reports and confirmation, and response, with spacing not proportional to time" /></p>
+
+<p><br /></p>
+
+<h3 id="what-the-postmortem-says-went-wrong-and-its-follow-ups">What the Postmortem Says Went Wrong, and Its Follow-ups</h3>
+
+<p>The postmortem lists these as what went wrong:</p>
+
+<ul>
+  <li>Catching this kind of bug was the functional tests’ job, yet nobody owned them: their results could not be trusted, and no scenario like this one was in them.</li>
+  <li>The release checks that earlier maintainers ran by hand had been forgotten, so v3.5 went out with less verification than the releases before it.</li>
+  <li>Several attempts and nearly two weeks went into fixing the tangled apply code, and the result was complex in its own right: confirming it was correct took a separate automated check (PR #13885).</li>
+</ul>
+
+<p>The postmortem lists the reproduction separately, under where the team got lucky. The problem was reproduced on one maintainer’s workstation, which had <code class="language-plaintext highlighter-rouge">/tmp</code> mounted on a regular disk. On most machines <code class="language-plaintext highlighter-rouge">/tmp</code> lives in memory, and since that is where the functional tests put their data, the same tests never hit the bug anywhere else.</p>
+
+<p>The follow-ups come in three groups: Prevent, Detect and Mitigate. The Detect items, the ones this post is about, are below, with status as given in the postmortem’s table.</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <thead>
+      <tr>
+        <th>Follow-up</th>
+        <th>Issue</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Detect data corruption by default</td>
+        <td>#14039</td>
+        <td>DONE</td>
+      </tr>
+      <tr>
+        <td>Compute hashes linearizably, so detection results can be trusted</td>
+        <td>None</td>
+        <td>Blank</td>
+      </tr>
+      <tr>
+        <td>Check the consistency of snapshots passed between the leader and followers</td>
+        <td>#13973</td>
+        <td>DONE</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>#14039 was closed on 2022-09-07. It proposed enabling by default, in a v3.5 patch, a check that compares the hashes computed during compaction. The v3.5.5 entry in CHANGELOG-3.5 links that issue and records that the <code class="language-plaintext highlighter-rouge">--experimental-compact-hash-check-enabled</code> and <code class="language-plaintext highlighter-rouge">--experimental-compact-hash-check-time</code> flags were added. Where that check’s default stands today comes up again in the kubespray checks below.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="case-2-zombie-members-revived-by-the-36-upgrade">Case 2: Zombie Members Revived by the 3.6 Upgrade</h2>
+
+<p><br /></p>
+
+<h3 id="the-moment-membership-authority-moves-to-v3store">The Moment Membership Authority Moves to v3store</h3>
+
+<p>By zombie member, the SIG-etcd blog means a member that was taken out of the cluster long ago. Once an upgrade puts such a member back in the member list and it takes part in consensus again, the cluster stops working, and only an operator removing that member by hand brings it back.</p>
+
+<p>The cause is the change in membership’s source of truth covered above. The two stores’ membership records had drifted apart in some long-running clusters. Through v3.5 the source of truth is v2store, so whatever differs on the v3store side has no effect. Once the 3.6 upgrade makes v3store the source of truth, an old member that was never cleared out of v3store is read as a member of the cluster again.</p>
+
+<p><img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794907024/kubernetes-etcd-data-inconsistency-zombie-members-3-before-after-en_c50c6p.png" alt="Through v3.5 v2store is the source of truth, so an old member left in v3store has no effect; after the 3.6 upgrade v3store is the source of truth and that old member is read as a zombie member" /></p>
+
+<p>The clusters at risk are those that have run v3.5.25 or earlier. Membership changes and failure recovery are what leave the mismatch behind, and an older cluster has usually been through more of both, so age raises the odds; the blog is explicit that a young cluster can have it too.</p>
+
+<p><br /></p>
+
+<h3 id="three-triggers-the-maintainers-found">Three Triggers the Maintainers Found</h3>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 24%;">Trigger</th>
+      <th style="width: 24%;">Affects</th>
+      <th style="width: 52%;">How a zombie is left behind</th>
+    </tr>
+    <tr>
+      <td><code>etcdctl snapshot restore</code> bug</td>
+      <td>v3.4 and earlier</td>
+      <td>A restore is meant to clear out the old member entries first and only then register the new ones; a v3.4 bug skipped the clearing, so the old entries stayed</td>
+    </tr>
+    <tr>
+      <td><code>--force-new-cluster</code></td>
+      <td>v3.5 and earlier (fixed in v3.5.22)</td>
+      <td>When <code>--force-new-cluster</code> turned a member's data into a new single-member cluster, old members were, in rare cases, not all removed</td>
+    </tr>
+    <tr>
+      <td><code>--unsafe-no-fsync</code> (the blog writes <code>--unsafe-no-sync</code>)</td>
+      <td>Clusters with this flag on</td>
+      <td>Rarely, a crash after a membership change is written to v3store but before it reaches the WAL leaves the two stores out of step</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Whether the third trigger really leaves a zombie depends on the member count. With one member, the crash alone is enough. With several, a zombie can appear when the cluster is rebuilt with <code class="language-plaintext highlighter-rouge">--force-new-cluster</code> from the crashed member’s data. The blog also warns that <code class="language-plaintext highlighter-rouge">--unsafe-no-fsync</code> can undermine what the consensus protocol promises, and advises against it in general.</p>
+
+<p>The blog adds that this list may not be complete. A cluster that went through none of the three can be in the same state, so do not judge safety by your operation history; follow the upgrade path below in full.</p>
+
+<p><br /></p>
+
+<h3 id="an-upgrade-path-through-v3526">An Upgrade Path Through v3.5.26</h3>
+
+<p>From v3.5.26, etcd rewrites v3store’s membership to match v2store’s on its own. The repair happens on 3.5, while v2store still has the final say, so the mismatch is gone before 3.6 starts reading v3store. The fix was merged on 2025-12-12 as PR #20995 (<code class="language-plaintext highlighter-rouge">[release-3.5] server: cleanup zombie membership information</code>), and the CHANGELOG for v3.5.26, released on 2025-12-17, lists it as “Fix zombie members in v3store”. The blog post was published the same day.</p>
+
+<p>The upgrade path the blog lays out has three steps:</p>
+
+<ol>
+  <li>Move every member to v3.5.26 or newer.</li>
+  <li>Give the cluster time, then check that each member reports healthy.</li>
+  <li>Only then go to v3.6.</li>
+</ol>
+
+<p>Skipping v3.5.26 is not something the blog leaves room for. Until your packages or vendor ship v3.5.26, the blog’s answer is to stay on 3.5. The blog links a GitHub comment describing a check for advanced users who want to look for zombie members first; the fix does not depend on it, and whatever it shows, v3.5.26 stays in the path.</p>
+
+<p>From 3.6 on, membership has v3store as its only source of truth, which leaves no room for the two stores to disagree.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="the-two-cases-side-by-side">The Two Cases Side by Side</h2>
+
+<div class="table-comparison-container">
+  <table class="table-comparison">
+    <tr>
+      <th style="width: 22%;"></th>
+      <th style="width: 39%;">Case 1: data inconsistency</th>
+      <th style="width: 39%;">Case 2: zombie members</th>
+    </tr>
+    <tr>
+      <td>Records that diverged</td>
+      <td>WAL and DB (consistent index)</td>
+      <td>v2store and v3store (membership)</td>
+    </tr>
+    <tr>
+      <td>Affected</td>
+      <td>v3.5.0 to v3.5.2</td>
+      <td>Clusters that have run v3.5.25 or earlier</td>
+    </tr>
+    <tr>
+      <td>Trigger</td>
+      <td>A crash under heavy load</td>
+      <td>Adding and removing members, failure recovery, specific flags</td>
+    </tr>
+    <tr>
+      <td>How it came to light</td>
+      <td>Found by hand</td>
+      <td>Reappears in the member list after the 3.6 upgrade</td>
+    </tr>
+    <tr>
+      <td>Detection available then</td>
+      <td>The experimental corrupt check (no user had it on)</td>
+      <td>Only a check for advanced users (a GitHub comment)</td>
+    </tr>
+    <tr>
+      <td>Fixed in</td>
+      <td>v3.5.3</td>
+      <td>v3.5.26 (automatic sync)</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="why-a-healthy-majority-revealed-neither-problem">Why a Healthy Majority Revealed Neither Problem</h2>
+
+<p>Raft’s log replication makes sure every member ends up with a log holding the same entries in the same order. Applying a committed entry to its own DB and saving the CI, or writing a membership change to both stores, is something else: each member does that on its own disk.</p>
+
+<p>What follows is this post’s reading, based on the postmortem’s background section. Since that apply step happens separately on each member, a difference a bug introduces there stays on that member’s disk no matter how many members there are. Growing from three members to five changes nothing, because the majority still agrees on the same log, and the consensus layer has no view of the difference. Odd member counts and keeping a majority are there for failures where members die or get cut off from one another; both cases in this post stayed hidden for as long as the majority held.</p>
+
+<div class="info-box info-box-warning-not-check">
+  <div class="info-box-title">Single-member etcd</div>
+  <ul>
+    <li>A cluster started with a single control plane node also has a single etcd member. According to the postmortem, case 1 cannot be found by comparing hashes in that setup.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="what-to-check-in-a-kubespray-on-premises-cluster">What to Check in a kubespray On-Premises Cluster</h2>
+
+<p>What follows assumes kubespray’s default <code class="language-plaintext highlighter-rouge">etcd_deployment_type: host</code>, where etcd is installed directly on the nodes. On etcd nodes kubespray creates an <code class="language-plaintext highlighter-rouge">etcdctl.sh</code> wrapper with the certificate paths already filled in, placed in <code class="language-plaintext highlighter-rouge">bin_dir</code> (default <code class="language-plaintext highlighter-rouge">/usr/local/bin</code>), and renders the etcd configuration to <code class="language-plaintext highlighter-rouge">/etc/etcd.env</code>. The commands below use that wrapper and assume a root shell that can read the certificates. Without an endpoint, etcdctl connects to <code class="language-plaintext highlighter-rouge">127.0.0.1:2379</code>; with <code class="language-plaintext highlighter-rouge">--cluster</code>, it finds the other endpoints in the member list and queries them as well.</p>
+
+<p><br /></p>
+
+<h3 id="etcd-version-and-member-list">etcd Version and Member List</h3>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>etcdctl.sh endpoint status <span class="nt">--cluster</span> <span class="nt">-w</span> table
+etcdctl.sh member list <span class="nt">-w</span> table
+</code></pre></div></div>
+
+<p>The <code class="language-plaintext highlighter-rouge">VERSION</code> column in the <code class="language-plaintext highlighter-rouge">endpoint status</code> output is each member’s etcd server version. With <code class="language-plaintext highlighter-rouge">member list</code>, check that the number of members and their names match the etcd group in your inventory.</p>
+
+<ul>
+  <li>v3.5.0 to v3.5.2: these versions carry the case 1 bug, so upgrade now.</li>
+  <li>v3.5.x: before moving to 3.6, bring every member to 3.5.32 or later, the minimum the current official upgrade guide requires.</li>
+</ul>
+
+<p>On the day this was checked, the latest releases were v3.7.3, v3.6.16 and v3.5.35, all released on 2026-10-22. The etcd version kubespray installs follows <code class="language-plaintext highlighter-rouge">etcd_supported_versions</code>, which is set per Kubernetes version.</p>
+
+<p><br /></p>
+
+<h3 id="corrupt-checks-only-the-startup-check-is-on">Corrupt Checks: Only the Startup Check Is On</h3>
+
+<p>There are three corrupt checks, and their flag names changed in v3.6. The names and defaults below come from etcd’s <code class="language-plaintext highlighter-rouge">help.go</code> and <code class="language-plaintext highlighter-rouge">etcd_features.go</code> (release-3.6, release-3.7).</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 14%;">Check</th>
+      <th style="width: 28%;">What it does</th>
+      <th style="width: 22%;">v3.5 name</th>
+      <th style="width: 22%;">v3.6 and later name</th>
+      <th style="width: 14%;">Code default</th>
+    </tr>
+    <tr>
+      <td>Startup check</td>
+      <td>Before a member takes traffic, compares its own state with the other members, and exits if they differ</td>
+      <td><code>--experimental-initial-corrupt-check</code></td>
+      <td><code>--feature-gates=InitialCorruptCheck=true</code></td>
+      <td>Off</td>
+    </tr>
+    <tr>
+      <td>Compaction hash check</td>
+      <td>The leader periodically compares the hash computed during compaction with its followers, and raises a CORRUPT alarm if they differ</td>
+      <td><code>--experimental-compact-hash-check-enabled</code>, <code>--experimental-compact-hash-check-time</code></td>
+      <td><code>--feature-gates=CompactHashCheck=true</code>, <code>--compact-hash-check-time</code></td>
+      <td>Off (interval default <code>1m</code>)</td>
+    </tr>
+    <tr>
+      <td>Latest revision hash check</td>
+      <td>The leader periodically compares the hash at the latest revision with its followers, and raises a CORRUPT alarm if they differ</td>
+      <td><code>--experimental-corrupt-check-time</code></td>
+      <td><code>--corrupt-check-time</code></td>
+      <td>Off (<code>0s</code>)</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>In release-3.6, <code class="language-plaintext highlighter-rouge">help.go</code> marks the experimental names deprecated in v3.6 and due for removal in v3.7, and in release-3.7 <code class="language-plaintext highlighter-rouge">help.go</code> indeed keeps only <code class="language-plaintext highlighter-rouge">--corrupt-check-time</code> and <code class="language-plaintext highlighter-rouge">--compact-hash-check-time</code>. The Data Corruption document for v3.6 still describes the experimental names, but on 3.6 and later use the new names in the table above.</p>
+
+<p>In both release-3.6 and release-3.7, <code class="language-plaintext highlighter-rouge">InitialCorruptCheck</code> and <code class="language-plaintext highlighter-rouge">CompactHashCheck</code> are <code class="language-plaintext highlighter-rouge">Default: false</code> and at the Alpha stage. The postmortem’s follow-up table, on the other hand, marks “etcd detects data corruption by default” as DONE.</p>
+
+<p>Of the three, deployment tools turn on only the startup check:</p>
+
+<ul>
+  <li>kubeadm adds <code class="language-plaintext highlighter-rouge">--feature-gates=InitialCorruptCheck=true</code> to the default arguments of the etcd static Pod manifest (<code class="language-plaintext highlighter-rouge">local.go</code>).</li>
+  <li>kubespray defaults to <code class="language-plaintext highlighter-rouge">etcd_experimental_initial_corrupt_check: true</code>. With etcd 3.6 or later it is rendered into <code class="language-plaintext highlighter-rouge">/etc/etcd.env</code> as <code class="language-plaintext highlighter-rouge">InitialCorruptCheck</code> in <code class="language-plaintext highlighter-rouge">ETCD_FEATURE_GATES</code>; with 3.5, as <code class="language-plaintext highlighter-rouge">ETCD_EXPERIMENTAL_INITIAL_CORRUPT_CHECK</code>.</li>
+</ul>
+
+<p>The Data Corruption document says the startup check runs only when a member bootstraps. It can catch a member that restarts right after a crash, as in case 1, but a difference that appears while members are running needs a periodic check.</p>
+
+<p><br /></p>
+
+<h3 id="turning-on-the-periodic-checks-compacthashcheck-and-corrupt-check-time">Turning On the Periodic Checks: CompactHashCheck and –corrupt-check-time</h3>
+
+<p>Only when etcd is 3.6 or later does kubespray merge the gates listed in <code class="language-plaintext highlighter-rouge">etcd_feature_gates</code> with <code class="language-plaintext highlighter-rouge">InitialCorruptCheck</code> and render them as <code class="language-plaintext highlighter-rouge">ETCD_FEATURE_GATES</code>. Add the following to the inventory’s group_vars:</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># etcd 3.6 or later</span>
+<span class="na">etcd_feature_gates</span><span class="pi">:</span>
+  <span class="na">CompactHashCheck</span><span class="pi">:</span> <span class="kc">true</span>
+</code></pre></div></div>
+
+<p>The compaction hash check compares the hash compaction already computes, so it does not scan the DB again and costs little. In exchange, it is only useful if compaction runs regularly. kubespray configures etcd’s automatic compaction through <code class="language-plaintext highlighter-rouge">etcd_compaction_retention</code> (default <code class="language-plaintext highlighter-rouge">"8"</code>, in hours). The check interval is <code class="language-plaintext highlighter-rouge">--compact-hash-check-time</code>, default <code class="language-plaintext highlighter-rouge">1m</code>.</p>
+
+<p>The latest revision hash check scans the whole of etcd’s contents at that revision to compute a hash every time it runs, so it is expensive. The Data Corruption document recommends an interval of a few hours. kubespray has no variable for this check, so pass the environment variable through <code class="language-plaintext highlighter-rouge">etcd_extra_vars</code>. etcd accepts every flag as an upper-case environment variable with the <code class="language-plaintext highlighter-rouge">ETCD_</code> prefix as well.</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># For etcd 3.6 or later. 2h is an example interval.</span>
+<span class="na">etcd_extra_vars</span><span class="pi">:</span>
+  <span class="na">ETCD_CORRUPT_CHECK_TIME</span><span class="pi">:</span> <span class="s2">"</span><span class="s">2h"</span>
+</code></pre></div></div>
+
+<p>While you are still on etcd 3.5, <code class="language-plaintext highlighter-rouge">etcd_feature_gates</code> is not rendered. To turn on the periodic checks on 3.5, put the environment variables with the experimental names (<code class="language-plaintext highlighter-rouge">ETCD_EXPERIMENTAL_COMPACT_HASH_CHECK_ENABLED</code>, <code class="language-plaintext highlighter-rouge">ETCD_EXPERIMENTAL_CORRUPT_CHECK_TIME</code>) into <code class="language-plaintext highlighter-rouge">etcd_extra_vars</code>. kubespray calls its etcd restart handler whenever <code class="language-plaintext highlighter-rouge">/etc/etcd.env</code> changes.</p>
+
+<div class="info-box info-box-warning-not-check">
+  <div class="info-box-title">Moving the 3.5 variables to 3.6</div>
+  <ul>
+    <li>After upgrading to 3.6, delete those two variables and move to the new names above.</li>
+    <li>If <code>ETCD_EXPERIMENTAL_COMPACT_HASH_CHECK_ENABLED</code> is left in place while <code>CompactHashCheck</code> is added to <code>etcd_feature_gates</code>, etcd 3.6 refuses to start with an error that both settings were given (<code>cannot specify both flags</code>).</li>
+    <li>3.7 treats the experimental names as unknown environment variables: it logs a warning and ignores them.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h3 id="comparing-hashkv-across-members-and-recovering-a-corrupted-member">Comparing HashKV Across Members and Recovering a Corrupted Member</h3>
+
+<p>Even before the periodic checks are on, you can compare hashes across members yourself. <code class="language-plaintext highlighter-rouge">endpoint hashkv</code> prints each member’s KV store hash along with the revision it was computed at.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>etcdctl.sh endpoint hashkv <span class="nt">--cluster</span>
+</code></pre></div></div>
+
+<p>Kubernetes writes to etcd all the time, so without a revision each member may be at a different latest revision and return a different hash. In that case, pass <code class="language-plaintext highlighter-rouge">--rev</code> with one revision that every member holds. The current revision is in <code class="language-plaintext highlighter-rouge">Status.header.revision</code> of the <code class="language-plaintext highlighter-rouge">endpoint status -w json</code> output, and a revision that compaction has already removed cannot be compared.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c"># Check each member's current revision</span>
+etcdctl.sh endpoint status <span class="nt">--cluster</span> <span class="nt">-w</span> json
+
+<span class="c"># Pick one revision every member holds and compare the hashes at that point</span>
+etcdctl.sh endpoint hashkv <span class="nt">--cluster</span> <span class="nt">--rev</span><span class="o">=</span>&lt;revision&gt;
+</code></pre></div></div>
+
+<p>A member whose hash differs at the same revision has a diverged state. When a periodic check finds an inconsistency, the leader raises a CORRUPT alarm, so check the alarms too. <code class="language-plaintext highlighter-rouge">alarm list</code> prints nothing when there are no alarms.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>etcdctl.sh alarm list
+</code></pre></div></div>
+
+<p>The Data Corruption document gives three ways to bring a corrupted member back:</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <thead>
+      <tr>
+        <th>Method</th>
+        <th>Steps</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Clear the member's state</td>
+        <td>Stop the member, back up its data dir, and move the <code>snap</code> subdirectory away. Restart it with <code>--initial-cluster-state=existing</code> and the member list in <code>--initial-cluster</code>, and it receives the latest snapshot from the leader</td>
+      </tr>
+      <tr>
+        <td>Replace the member</td>
+        <td>Stop the member, back up its data dir, and delete it. Remove it with <code>etcdctl member remove</code>, add it back with <code>etcdctl member add</code>, then start it with <code>--initial-cluster-state=existing</code></td>
+      </tr>
+      <tr>
+        <td>Restore the whole cluster</td>
+        <td>Take a snapshot from the current leader with <code>etcdctl snapshot save</code> and restore it on every member</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Once recovery is done, clear the CORRUPT alarm (<code class="language-plaintext highlighter-rouge">etcdctl alarm disarm</code>). Restoring the whole cluster with <code class="language-plaintext highlighter-rouge">etcdctl snapshot restore</code> from v3.4 or earlier follows the same path as case 2’s first trigger.</p>
+
+<p><br /></p>
+
+<h3 id="upgrade-order-for-36">Upgrade Order for 3.6</h3>
+
+<p>Putting the official upgrade guide and the zombie member post together gives this order:</p>
+
+<ol>
+  <li>Upgrade every member to 3.5.32 or later. The guide says the patches from 3.5.24 through 3.5.32 fixed several problems that could block the upgrade. Being on 3.5.32 or later also meets the blog’s requirement of v3.5.26 or later.</li>
+  <li>Confirm every member is healthy (<code class="language-plaintext highlighter-rouge">etcdctl.sh endpoint health --cluster</code>, <code class="language-plaintext highlighter-rouge">etcdctl.sh endpoint status --cluster -w table</code>).</li>
+  <li>If any member ever ran with the <code class="language-plaintext highlighter-rouge">--enable-v2</code> flag or the <code class="language-plaintext highlighter-rouge">ETCD_ENABLE_V2</code> environment variable, check every member with <code class="language-plaintext highlighter-rouge">etcdutl check v2store</code> from v3.5.32 or later, and clean up. If neither has been on since the cluster was created, this step is not needed.</li>
+  <li>Take a snapshot backup. The backup commands for a kubespray environment are in Step 2 of <a href="/category/kubernetes/kubernetes-upgrade-kubespray-2026/">Upgrading a Kubernetes Cluster with Kubespray (2026V.)</a>.</li>
+  <li>Upgrade to v3.6.</li>
+</ol>
+
+<p><img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1794907026/kubernetes-etcd-data-inconsistency-zombie-members-4-process-en_klmwtl.png" alt="The five upgrade steps to 3.6, with step 3 branching on whether any member ever ran with the --enable-v2 flag or the ETCD_ENABLE_V2 environment variable" /></p>
+
+<p><code class="language-plaintext highlighter-rouge">etcdutl check v2store</code> in step 3 looks for v2 data other than membership left in the v2 snapshot and the WAL records. Its help text says <code class="language-plaintext highlighter-rouge">--data-dir</code> is required and has to be a data dir etcd is not using. kubespray’s default <code class="language-plaintext highlighter-rouge">etcd_data_dir</code> is <code class="language-plaintext highlighter-rouge">/var/lib/etcd</code>. The check cannot run while etcd is using that directory, so stop one member at a time with <code class="language-plaintext highlighter-rouge">systemctl stop etcd</code>, run the check, and start it again. With three members, stopping one at a time keeps the majority in place.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>etcdutl check v2store <span class="nt">--data-dir</span> &lt;data <span class="nb">dir </span>not <span class="k">in </span>use by etcd&gt;
+</code></pre></div></div>
+
+<p>When every member reports <code class="language-plaintext highlighter-rouge">No custom content found in both v2store and WAL records</code>, you can move to v3.6. <code class="language-plaintext highlighter-rouge">--enable-v2</code> and <code class="language-plaintext highlighter-rouge">ETCD_ENABLE_V2</code> are no longer supported in v3.6, though, so if either is still in your configuration, remove it before upgrading even if it was never turned on. If v2 data is reported, follow the guide’s cleanup steps:</p>
+
+<ul>
+  <li>Left in v2store: if the data is needed, move it by following the v2 migration guide. If not, delete it from the data dir directly, or skip the startup v2 data check with <code class="language-plaintext highlighter-rouge">--v2-deprecation=write-only-skip-check</code>. That flag needs 3.5.32 or later, and the responsibility is yours.</li>
+  <li>Left in the WAL: it is cleaned up automatically when the next v2 snapshot is taken. If you cannot wait, restart that member with <code class="language-plaintext highlighter-rouge">--snapshot-count=1</code> temporarily, and once a snapshot has been taken, set it back to the original value and restart once more.</li>
+</ul>
+
+<div class="info-box info-box-warning-not-check">
+  <div class="info-box-title">Rolling back</div>
+  <ul>
+    <li>According to the guide, while even one member is still on v3.5, the mixed cluster runs as v3.5, so you can go back to the v3.5 binary or restore from a snapshot.</li>
+    <li>Once every member is on v3.6, swapping the binary back is no longer possible. Restore the snapshot taken before the upgrade, or follow the official downgrade procedure.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h3 id="flags-to-avoid-unsafe-no-fsync-and-force-new-cluster">Flags to Avoid: –unsafe-no-fsync and –force-new-cluster</h3>
+
+<div class="info-box info-box-error">
+  <div class="info-box-title">Leave these off</div>
+  <ul>
+    <li><code>--unsafe-no-fsync</code>: the third zombie member trigger, and a flag the blog warns can undermine what the consensus protocol promises. Do not use it unless you have a reason to.</li>
+    <li><code>--force-new-cluster</code>: the second trigger, which on v3.5 and earlier left an old member behind in rare cases, and combined with <code>--unsafe-no-fsync</code> it can create zombie members. Do not use it unless no other recovery method is left.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>Raft consensus worked as designed in both cases. In v3.5.0 to v3.5.2 the consistent index could be saved ahead of the change, and one crashed member lost a committed transaction. In some clusters that had run v3.5.25 or earlier, membership in v2store and v3store had drifted apart, and removed members came back only when the 3.6 upgrade switched the source of truth. While the majority was alive the cluster kept answering, and in this post’s reading that is also why nothing surfaced the difference between members.</p>
+
+<p>Majority consensus lets a cluster ride out members dying, but whether every member’s disk holds the same state is a separate question. On a kubespray cluster, start with the etcd version, add <code class="language-plaintext highlighter-rouge">CompactHashCheck</code> to corrupt checks that only cover startup, compare hashes with <code class="language-plaintext highlighter-rouge">endpoint hashkv</code>, and look for alarms with <code class="language-plaintext highlighter-rouge">alarm list</code>. If a 3.6 upgrade is planned, go through 3.5.32 or later, confirm every member is healthy, check for any <code class="language-plaintext highlighter-rouge">--enable-v2</code> history, and take a snapshot first.</p>
+
+<p>Both documents are public records of a cause, a detection failure, a fix and follow-ups. <a href="/category/troubleshooting/postmortem-blameless-root-cause-analysis-guide/">How to Write a Postmortem: Blameless Practice and Root Cause Analysis</a> covers how to record an outage in your own environment in the same form.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+
+<ul>
+  <li><a href="https://github.com/etcd-io/etcd/blob/main/Documentation/postmortems/v3.5-data-inconsistency.md">v3.5 data inconsistency postmortem (etcd)</a></li>
+  <li><a href="https://etcd.io/blog/2025/zombie_members_upgrade/">Avoiding Zombie Cluster Members When Upgrading to etcd v3.6</a></li>
+  <li><a href="https://etcd.io/docs/v3.6/op-guide/data_corruption/">Data Corruption (etcd v3.6 Operations guide)</a></li>
+  <li><a href="https://etcd.io/docs/v3.6/upgrades/upgrade_3_6/">Upgrade etcd from v3.5 to v3.6</a></li>
+  <li><a href="https://etcd.io/docs/v3.6/op-guide/configuration/">Configuration options (etcd v3.6)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/release-3.6/server/etcdmain/help.go">etcd help.go (release-3.6)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/release-3.7/server/etcdmain/help.go">etcd help.go (release-3.7)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/release-3.6/server/embed/config.go">etcd embed config.go (release-3.6)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/release-3.7/server/features/etcd_features.go">etcd etcd_features.go (release-3.7)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/release-3.6/etcdctl/README.md">etcdctl README (release-3.6)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/release-3.5/etcdutl/etcdutl/check_command.go">etcdutl check_command.go (release-3.5)</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/issues/14039">etcd issue #14039: etcd detects data corruption by default</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/pull/20995">etcd PR #20995: server: cleanup zombie membership information</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/blob/main/CHANGELOG/CHANGELOG-3.5.md">etcd CHANGELOG-3.5</a></li>
+  <li><a href="https://github.com/etcd-io/etcd/releases">etcd Releases</a></li>
+  <li><a href="https://github.com/kubernetes/kubernetes/blob/master/cmd/kubeadm/app/phases/etcd/local.go">kubeadm etcd local.go</a></li>
+  <li><a href="https://github.com/kubernetes-sigs/kubespray/blob/master/roles/etcd_defaults/defaults/main.yml">kubespray etcd_defaults main.yml</a></li>
+  <li><a href="https://github.com/kubernetes-sigs/kubespray/blob/master/roles/etcd/templates/etcd.env.j2">kubespray etcd.env.j2</a></li>
+  <li><a href="https://github.com/kubernetes-sigs/kubespray/blob/master/roles/etcdctl_etcdutl/templates/etcdctl.sh.j2">kubespray etcdctl.sh.j2</a></li>
+  <li><a href="/category/kubernetes/kubernetes-install-kubespray-2026/">Building a Kubernetes Cluster with Kubespray (2026V.)</a></li>
+  <li><a href="/category/kubernetes/kubernetes-upgrade-kubespray-2026/">Upgrading a Kubernetes Cluster with Kubespray (2026V.)</a></li>
+  <li><a href="/category/troubleshooting/postmortem-blameless-root-cause-analysis-guide/">How to Write a Postmortem: Blameless Practice and Root Cause Analysis</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/monitoring/eck-operator-migration/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1776218333/eck-operator-1_gw72jv.png" alt="Migrating from EFK Stack to ECK Operator (Elastic Stack 9.0)">
+                                    
+                                    <h3>Migrating from EFK Stack to ECK Operator (Elastic Stack 9.0)</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/monitoring/mttr-recovery-time-metrics-guide/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1793761632/mttr-1_pskb6m.png" alt="Measuring MTTR: Four Definitions, When to Measure, and the Average Trap">
+                                    
+                                    <h3>Measuring MTTR: Four Definitions, When to Measure, and the Average Trap</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/virtualization/kvm-nested/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1755588581/kvm-nested_efue7m.png" alt="KVM Nested Virtualization Complete Guide">
+                                    
+                                    <h3>KVM Nested Virtualization Complete Guide</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="28">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/troubleshooting/kubernetes-pod-priority-preemption-cascade/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1794988014/kubernetes-pod-priority-preemption-cascade-sketch_pfbjxc.png" alt="Why One Default PriorityClass Took Down All Three Replicas at Grafana">
+                
+            </div>
+            <h3 class="title">Why One Default PriorityClass Took Down All Three Replicas at Grafana</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;Two etcd write-ups show member disks diverging while a healthy majority kept answering: v3.5.0-v3.5.2 data inconsistency and zombie members on the 3.6 upgrade. This post follows both, then lists checks for a kubespray cluster: etcd version, corrupt checks, member hashes and the 3.6 upgrade order.&quot;%20https://somaz.blog/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/%20via%20&#64;&hashtags=etcd,raft,data-corruption,zombie-member,kubespray,upgrade,kubernetes,postmortem,incident-response,sre,troubleshooting"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members",
+            "alternativeHeadline": "Raft agreed on the log both times, yet a crashed v3.5 member skipped a committed write and a 3.6 upgrade revived members removed long ago",
+            "description": "Two etcd write-ups show member disks diverging while a healthy majority kept answering: v3.5.0-v3.5.2 data inconsistency and zombie members on the 3.6 upgrade. This post follows both, then lists checks for a kubespray cluster: etcd version, corrupt checks, member hashes and the 3.6 upgrade order.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1794904765/kubernetes-etcd-data-inconsistency-zombie-members-cards_cv3pyg.png",
+            "url": "https://somaz.blog/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/",
+            "mainEntityOfPage": "https://somaz.blog/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/",
+            "articleBody": "Table of Contents Overview Two Pairs of Records That Must Agree Case 1: Data That Drifted Apart in v3.5.0 to v3.5.2 Case 2: Zombie Members Revived by the 3.6 Upgrade The Two Cases Side by Side Why a Healthy Majority Revealed Neither Problem What to Check in a kubespray On-Premises Cluster Conclusion References Overview Run etcd with three members and the cluster survives losing one of them, because the two that remain still make a majority. Odd member counts and the rule of keeping a majority alive both rest on that premise. A surviving majority means the members agreed on the same log. It does not mean the state left on each member's disk is the same. Two documents published by the etcd project show that difference. One is the postmortem of a bug in v3.5.0 through v3.5.2 that could leave data out of step between members. The other is a post on the official SIG-etcd blog about zombie members: members removed long ago that come back when a cluster moves from v3.5 to v3.6. In the first case the data differed from member to member, in the second the membership did, and neither showed from the outside while the majority held and the cluster kept answering. After going through both cases, this post sets out what to check on an on-premises cluster built with kubespray: the etcd version, the corrupt check settings, comparing hashes across members, and the order of a 3.6 upgrade, all taken from the official etcd, kubeadm and kubespray documentation and code. Dates and versions come only from the two documents, the etcd CHANGELOG and the GitHub records. What the sources leave out, such as how many clusters were affected, stays unfilled. Code defaults and the latest versions were checked as of 2026-11-17. Two Pairs of Records That Must Agree The Consistent Index Between WAL and DB According to the postmortem’s background section, an etcd v3 member records its state on disk in two ways: as a log and as a database. The WAL records every change to the state, one after another, and the DB holds the result of applying that history up to some point. How far into the WAL the DB has reached is stored in a metadata field called the consistent index (CI). When a member applies a WAL entry to its DB, the change and the CI have to be saved together, in one atomic step. A member that stops after saving only one of the two is left with a DB that disagrees with its own WAL: Only the CI was saved: on restart the member treats the entry as already applied and skips the change. Only the change was saved: the member runs the same entry a second time. The expectation that members fed the same log end up with the same DB contents depends on exactly this atomicity. When one member stops with a save half done, that member alone ends up in a different state from the others. v2store and v3store, Both Holding Membership Through v3.5, etcd kept the store left over from the v2 API (v2store) next to the store the v3 API uses (v3store), and membership was written to both. In that period etcd treated the v2store copy as the authoritative one, its source of truth for membership. v3.6, as part of retiring v2store step by step, hands that authority to v3store. The postmortem makes a point of saying that the v2 state v3.5 kept around played no part in the data inconsistency it describes. The two cases involve different records. Record pair What can disagree When they disagree Case WAL and DB The consistent index and the changes actually applied A committed transaction is skipped or runs twice Case 1 (v3.5.0 to v3.5.2) v2store and v3store Membership A removed member reappears Case 2 (3.5 to 3.6 upgrade) Case 1: Data That Drifted Apart in v3.5.0 to v3.5.2 A Backend Hook That Saved the Consistent Index First The starting point was PR #12855, merged into v3.5.0. After that PR, the CI was no longer saved directly from various places in the code. A backend hook attached to transaction commits saved it instead. Gathering CI saves into one place was meant to leave less room for a missed save, but that change is what caused this bug. What the hook writes to the DB is the CI held in memory, and the apply flow raises that in-memory value before it applies an entry. The hook runs on every commit, and the apply flow is not the only source of commits. When a periodic commit lands in the middle of an apply, the raised CI reaches the DB while the change itself still exists only in memory. The apply flow starts on a new entry and raises the in-memory CI. A periodic commit runs in the meantime, and the hook writes the raised CI to the DB. The apply flow saves the change, writing the same CI once more. In that order, from the end of step 2 to the end of step 3 the CI stored in the DB points at a change that has not been written yet. A Transaction Missing Only on the Crashed Member If the etcd process dies inside that window, the mismatch stays behind. The restarted member reads the CI in its DB, decides it had finished applying up to that entry, and never runs the change. The other members applied the same entry normally, so the crashed member is the only one missing a committed transaction. The reported cases and the reproduction shared one condition: the crash came while requests were piling up. v3.5.0 also had a separate bug that could crash etcd, fixed by PR #13505. The postmortem says that fix shipped in v3.5.1, but CHANGELOG-3.5 lists the release-3.5 backport (PR #13541) under v3.5.2. In every report, memory was tight enough that the etcd process died of OOM every so often. To reproduce it, the team sent SIGKILL to a randomly chosen member while the cluster was kept under heavy load. The bug needed repeated crashes to surface, so by the time the postmortem was written the etcd team knew of no corruption report from a production environment. A public statement went out regardless, and the postmortem names users’ shaken confidence in etcd’s reliability as the largest consequence. Why the Corrupt Check Missed It Since v3.3, etcd had carried a corrupt check as an experimental feature: it looks for inconsistency by comparing the KV store’s hash across members. Each member returns its hash over the HashKV gRPC call, and a member that is missing a change returns a different one. The postmortem explains why it still did not catch this problem: A single member has nothing to compare its hash with. etcd also had no way to check a member’s DB against its own WAL, so in that setup a mismatch could go unnoticed indefinitely. With several members, the startup check (--experimental-initial-corrupt-check) and the periodic check (--experimental-corrupt-check-time) compared the member’s own hash with the HashKV responses of the others. When a peer failed to answer, though, the comparison was skipped and the check passed. Even with an answer, the comparison only counts between hashes at the same revision. A member that has fallen behind, or whose revision numbers have already drifted, may not hold that revision, which left a single moment when the check could be trusted to expose this bug: the crashed member’s own restart. Nobody had even that check on, since corruption detection had sat in experimental status since v3.3. Each reported case had been found by a person rather than by etcd, which left the team almost unable to reproduce any of them. Timeline Date What happened 2021-05-08 PR #12855 (backend hook), the cause, merged 2021-06-16 v3.5.0, carrying the bug, released 2021-12-01 Data corruption reported (#13514) 2022-01-28 Data corruption reported (#13654) 2022-03-08 Data corruption reported (#13766) 2022-03-25 Corruption confirmed by a maintainer in #13766 2022-03-29 Statement sent to the etcd-dev and Kubernetes dev mailing lists 2022-04-13 v3.5.3, carrying the fix, released 2022-04-20 Postmortem written The #13654 date is when the GitHub issue was opened. The v3.5.3 date comes from CHANGELOG-3.5 and the GitHub release record; the postmortem’s own timeline table puts it at 2022-04-24. What the Postmortem Says Went Wrong, and Its Follow-ups The postmortem lists these as what went wrong: Catching this kind of bug was the functional tests’ job, yet nobody owned them: their results could not be trusted, and no scenario like this one was in them. The release checks that earlier maintainers ran by hand had been forgotten, so v3.5 went out with less verification than the releases before it. Several attempts and nearly two weeks went into fixing the tangled apply code, and the result was complex in its own right: confirming it was correct took a separate automated check (PR #13885). The postmortem lists the reproduction separately, under where the team got lucky. The problem was reproduced on one maintainer’s workstation, which had /tmp mounted on a regular disk. On most machines /tmp lives in memory, and since that is where the functional tests put their data, the same tests never hit the bug anywhere else. The follow-ups come in three groups: Prevent, Detect and Mitigate. The Detect items, the ones this post is about, are below, with status as given in the postmortem’s table. Follow-up Issue Status Detect data corruption by default #14039 DONE Compute hashes linearizably, so detection results can be trusted None Blank Check the consistency of snapshots passed between the leader and followers #13973 DONE #14039 was closed on 2022-09-07. It proposed enabling by default, in a v3.5 patch, a check that compares the hashes computed during compaction. The v3.5.5 entry in CHANGELOG-3.5 links that issue and records that the --experimental-compact-hash-check-enabled and --experimental-compact-hash-check-time flags were added. Where that check’s default stands today comes up again in the kubespray checks below. Case 2: Zombie Members Revived by the 3.6 Upgrade The Moment Membership Authority Moves to v3store By zombie member, the SIG-etcd blog means a member that was taken out of the cluster long ago. Once an upgrade puts such a member back in the member list and it takes part in consensus again, the cluster stops working, and only an operator removing that member by hand brings it back. The cause is the change in membership’s source of truth covered above. The two stores’ membership records had drifted apart in some long-running clusters. Through v3.5 the source of truth is v2store, so whatever differs on the v3store side has no effect. Once the 3.6 upgrade makes v3store the source of truth, an old member that was never cleared out of v3store is read as a member of the cluster again. The clusters at risk are those that have run v3.5.25 or earlier. Membership changes and failure recovery are what leave the mismatch behind, and an older cluster has usually been through more of both, so age raises the odds; the blog is explicit that a young cluster can have it too. Three Triggers the Maintainers Found Trigger Affects How a zombie is left behind etcdctl snapshot restore bug v3.4 and earlier A restore is meant to clear out the old member entries first and only then register the new ones; a v3.4 bug skipped the clearing, so the old entries stayed --force-new-cluster v3.5 and earlier (fixed in v3.5.22) When --force-new-cluster turned a member's data into a new single-member cluster, old members were, in rare cases, not all removed --unsafe-no-fsync (the blog writes --unsafe-no-sync) Clusters with this flag on Rarely, a crash after a membership change is written to v3store but before it reaches the WAL leaves the two stores out of step Whether the third trigger really leaves a zombie depends on the member count. With one member, the crash alone is enough. With several, a zombie can appear when the cluster is rebuilt with --force-new-cluster from the crashed member’s data. The blog also warns that --unsafe-no-fsync can undermine what the consensus protocol promises, and advises against it in general. The blog adds that this list may not be complete. A cluster that went through none of the three can be in the same state, so do not judge safety by your operation history; follow the upgrade path below in full. An Upgrade Path Through v3.5.26 From v3.5.26, etcd rewrites v3store’s membership to match v2store’s on its own. The repair happens on 3.5, while v2store still has the final say, so the mismatch is gone before 3.6 starts reading v3store. The fix was merged on 2025-12-12 as PR #20995 ([release-3.5] server: cleanup zombie membership information), and the CHANGELOG for v3.5.26, released on 2025-12-17, lists it as “Fix zombie members in v3store”. The blog post was published the same day. The upgrade path the blog lays out has three steps: Move every member to v3.5.26 or newer. Give the cluster time, then check that each member reports healthy. Only then go to v3.6. Skipping v3.5.26 is not something the blog leaves room for. Until your packages or vendor ship v3.5.26, the blog’s answer is to stay on 3.5. The blog links a GitHub comment describing a check for advanced users who want to look for zombie members first; the fix does not depend on it, and whatever it shows, v3.5.26 stays in the path. From 3.6 on, membership has v3store as its only source of truth, which leaves no room for the two stores to disagree. The Two Cases Side by Side Case 1: data inconsistency Case 2: zombie members Records that diverged WAL and DB (consistent index) v2store and v3store (membership) Affected v3.5.0 to v3.5.2 Clusters that have run v3.5.25 or earlier Trigger A crash under heavy load Adding and removing members, failure recovery, specific flags How it came to light Found by hand Reappears in the member list after the 3.6 upgrade Detection available then The experimental corrupt check (no user had it on) Only a check for advanced users (a GitHub comment) Fixed in v3.5.3 v3.5.26 (automatic sync) Why a Healthy Majority Revealed Neither Problem Raft’s log replication makes sure every member ends up with a log holding the same entries in the same order. Applying a committed entry to its own DB and saving the CI, or writing a membership change to both stores, is something else: each member does that on its own disk. What follows is this post’s reading, based on the postmortem’s background section. Since that apply step happens separately on each member, a difference a bug introduces there stays on that member’s disk no matter how many members there are. Growing from three members to five changes nothing, because the majority still agrees on the same log, and the consensus layer has no view of the difference. Odd member counts and keeping a majority are there for failures where members die or get cut off from one another; both cases in this post stayed hidden for as long as the majority held. Single-member etcd A cluster started with a single control plane node also has a single etcd member. According to the postmortem, case 1 cannot be found by comparing hashes in that setup. What to Check in a kubespray On-Premises Cluster What follows assumes kubespray’s default etcd_deployment_type: host, where etcd is installed directly on the nodes. On etcd nodes kubespray creates an etcdctl.sh wrapper with the certificate paths already filled in, placed in bin_dir (default /usr/local/bin), and renders the etcd configuration to /etc/etcd.env. The commands below use that wrapper and assume a root shell that can read the certificates. Without an endpoint, etcdctl connects to 127.0.0.1:2379; with --cluster, it finds the other endpoints in the member list and queries them as well. etcd Version and Member List etcdctl.sh endpoint status --cluster -w table etcdctl.sh member list -w table The VERSION column in the endpoint status output is each member’s etcd server version. With member list, check that the number of members and their names match the etcd group in your inventory. v3.5.0 to v3.5.2: these versions carry the case 1 bug, so upgrade now. v3.5.x: before moving to 3.6, bring every member to 3.5.32 or later, the minimum the current official upgrade guide requires. On the day this was checked, the latest releases were v3.7.3, v3.6.16 and v3.5.35, all released on 2026-10-22. The etcd version kubespray installs follows etcd_supported_versions, which is set per Kubernetes version. Corrupt Checks: Only the Startup Check Is On There are three corrupt checks, and their flag names changed in v3.6. The names and defaults below come from etcd’s help.go and etcd_features.go (release-3.6, release-3.7). Check What it does v3.5 name v3.6 and later name Code default Startup check Before a member takes traffic, compares its own state with the other members, and exits if they differ --experimental-initial-corrupt-check --feature-gates=InitialCorruptCheck=true Off Compaction hash check The leader periodically compares the hash computed during compaction with its followers, and raises a CORRUPT alarm if they differ --experimental-compact-hash-check-enabled, --experimental-compact-hash-check-time --feature-gates=CompactHashCheck=true, --compact-hash-check-time Off (interval default 1m) Latest revision hash check The leader periodically compares the hash at the latest revision with its followers, and raises a CORRUPT alarm if they differ --experimental-corrupt-check-time --corrupt-check-time Off (0s) In release-3.6, help.go marks the experimental names deprecated in v3.6 and due for removal in v3.7, and in release-3.7 help.go indeed keeps only --corrupt-check-time and --compact-hash-check-time. The Data Corruption document for v3.6 still describes the experimental names, but on 3.6 and later use the new names in the table above. In both release-3.6 and release-3.7, InitialCorruptCheck and CompactHashCheck are Default: false and at the Alpha stage. The postmortem’s follow-up table, on the other hand, marks “etcd detects data corruption by default” as DONE. Of the three, deployment tools turn on only the startup check: kubeadm adds --feature-gates=InitialCorruptCheck=true to the default arguments of the etcd static Pod manifest (local.go). kubespray defaults to etcd_experimental_initial_corrupt_check: true. With etcd 3.6 or later it is rendered into /etc/etcd.env as InitialCorruptCheck in ETCD_FEATURE_GATES; with 3.5, as ETCD_EXPERIMENTAL_INITIAL_CORRUPT_CHECK. The Data Corruption document says the startup check runs only when a member bootstraps. It can catch a member that restarts right after a crash, as in case 1, but a difference that appears while members are running needs a periodic check. Turning On the Periodic Checks: CompactHashCheck and –corrupt-check-time Only when etcd is 3.6 or later does kubespray merge the gates listed in etcd_feature_gates with InitialCorruptCheck and render them as ETCD_FEATURE_GATES. Add the following to the inventory’s group_vars: # etcd 3.6 or later etcd_feature_gates: CompactHashCheck: true The compaction hash check compares the hash compaction already computes, so it does not scan the DB again and costs little. In exchange, it is only useful if compaction runs regularly. kubespray configures etcd’s automatic compaction through etcd_compaction_retention (default \"8\", in hours). The check interval is --compact-hash-check-time, default 1m. The latest revision hash check scans the whole of etcd’s contents at that revision to compute a hash every time it runs, so it is expensive. The Data Corruption document recommends an interval of a few hours. kubespray has no variable for this check, so pass the environment variable through etcd_extra_vars. etcd accepts every flag as an upper-case environment variable with the ETCD_ prefix as well. # For etcd 3.6 or later. 2h is an example interval. etcd_extra_vars: ETCD_CORRUPT_CHECK_TIME: \"2h\" While you are still on etcd 3.5, etcd_feature_gates is not rendered. To turn on the periodic checks on 3.5, put the environment variables with the experimental names (ETCD_EXPERIMENTAL_COMPACT_HASH_CHECK_ENABLED, ETCD_EXPERIMENTAL_CORRUPT_CHECK_TIME) into etcd_extra_vars. kubespray calls its etcd restart handler whenever /etc/etcd.env changes. Moving the 3.5 variables to 3.6 After upgrading to 3.6, delete those two variables and move to the new names above. If ETCD_EXPERIMENTAL_COMPACT_HASH_CHECK_ENABLED is left in place while CompactHashCheck is added to etcd_feature_gates, etcd 3.6 refuses to start with an error that both settings were given (cannot specify both flags). 3.7 treats the experimental names as unknown environment variables: it logs a warning and ignores them. Comparing HashKV Across Members and Recovering a Corrupted Member Even before the periodic checks are on, you can compare hashes across members yourself. endpoint hashkv prints each member’s KV store hash along with the revision it was computed at. etcdctl.sh endpoint hashkv --cluster Kubernetes writes to etcd all the time, so without a revision each member may be at a different latest revision and return a different hash. In that case, pass --rev with one revision that every member holds. The current revision is in Status.header.revision of the endpoint status -w json output, and a revision that compaction has already removed cannot be compared. # Check each member's current revision etcdctl.sh endpoint status --cluster -w json # Pick one revision every member holds and compare the hashes at that point etcdctl.sh endpoint hashkv --cluster --rev=&lt;revision&gt; A member whose hash differs at the same revision has a diverged state. When a periodic check finds an inconsistency, the leader raises a CORRUPT alarm, so check the alarms too. alarm list prints nothing when there are no alarms. etcdctl.sh alarm list The Data Corruption document gives three ways to bring a corrupted member back: Method Steps Clear the member's state Stop the member, back up its data dir, and move the snap subdirectory away. Restart it with --initial-cluster-state=existing and the member list in --initial-cluster, and it receives the latest snapshot from the leader Replace the member Stop the member, back up its data dir, and delete it. Remove it with etcdctl member remove, add it back with etcdctl member add, then start it with --initial-cluster-state=existing Restore the whole cluster Take a snapshot from the current leader with etcdctl snapshot save and restore it on every member Once recovery is done, clear the CORRUPT alarm (etcdctl alarm disarm). Restoring the whole cluster with etcdctl snapshot restore from v3.4 or earlier follows the same path as case 2’s first trigger. Upgrade Order for 3.6 Putting the official upgrade guide and the zombie member post together gives this order: Upgrade every member to 3.5.32 or later. The guide says the patches from 3.5.24 through 3.5.32 fixed several problems that could block the upgrade. Being on 3.5.32 or later also meets the blog’s requirement of v3.5.26 or later. Confirm every member is healthy (etcdctl.sh endpoint health --cluster, etcdctl.sh endpoint status --cluster -w table). If any member ever ran with the --enable-v2 flag or the ETCD_ENABLE_V2 environment variable, check every member with etcdutl check v2store from v3.5.32 or later, and clean up. If neither has been on since the cluster was created, this step is not needed. Take a snapshot backup. The backup commands for a kubespray environment are in Step 2 of Upgrading a Kubernetes Cluster with Kubespray (2026V.). Upgrade to v3.6. etcdutl check v2store in step 3 looks for v2 data other than membership left in the v2 snapshot and the WAL records. Its help text says --data-dir is required and has to be a data dir etcd is not using. kubespray’s default etcd_data_dir is /var/lib/etcd. The check cannot run while etcd is using that directory, so stop one member at a time with systemctl stop etcd, run the check, and start it again. With three members, stopping one at a time keeps the majority in place. etcdutl check v2store --data-dir &lt;data dir not in use by etcd&gt; When every member reports No custom content found in both v2store and WAL records, you can move to v3.6. --enable-v2 and ETCD_ENABLE_V2 are no longer supported in v3.6, though, so if either is still in your configuration, remove it before upgrading even if it was never turned on. If v2 data is reported, follow the guide’s cleanup steps: Left in v2store: if the data is needed, move it by following the v2 migration guide. If not, delete it from the data dir directly, or skip the startup v2 data check with --v2-deprecation=write-only-skip-check. That flag needs 3.5.32 or later, and the responsibility is yours. Left in the WAL: it is cleaned up automatically when the next v2 snapshot is taken. If you cannot wait, restart that member with --snapshot-count=1 temporarily, and once a snapshot has been taken, set it back to the original value and restart once more. Rolling back According to the guide, while even one member is still on v3.5, the mixed cluster runs as v3.5, so you can go back to the v3.5 binary or restore from a snapshot. Once every member is on v3.6, swapping the binary back is no longer possible. Restore the snapshot taken before the upgrade, or follow the official downgrade procedure. Flags to Avoid: –unsafe-no-fsync and –force-new-cluster Leave these off --unsafe-no-fsync: the third zombie member trigger, and a flag the blog warns can undermine what the consensus protocol promises. Do not use it unless you have a reason to. --force-new-cluster: the second trigger, which on v3.5 and earlier left an old member behind in rare cases, and combined with --unsafe-no-fsync it can create zombie members. Do not use it unless no other recovery method is left. Conclusion Raft consensus worked as designed in both cases. In v3.5.0 to v3.5.2 the consistent index could be saved ahead of the change, and one crashed member lost a committed transaction. In some clusters that had run v3.5.25 or earlier, membership in v2store and v3store had drifted apart, and removed members came back only when the 3.6 upgrade switched the source of truth. While the majority was alive the cluster kept answering, and in this post’s reading that is also why nothing surfaced the difference between members. Majority consensus lets a cluster ride out members dying, but whether every member’s disk holds the same state is a separate question. On a kubespray cluster, start with the etcd version, add CompactHashCheck to corrupt checks that only cover startup, compare hashes with endpoint hashkv, and look for alarms with alarm list. If a 3.6 upgrade is planned, go through 3.5.32 or later, confirm every member is healthy, check for any --enable-v2 history, and take a snapshot first. Both documents are public records of a cause, a detection failure, a fix and follow-ups. How to Write a Postmortem: Blameless Practice and Root Cause Analysis covers how to record an outage in your own environment in the same form. References v3.5 data inconsistency postmortem (etcd) Avoiding Zombie Cluster Members When Upgrading to etcd v3.6 Data Corruption (etcd v3.6 Operations guide) Upgrade etcd from v3.5 to v3.6 Configuration options (etcd v3.6) etcd help.go (release-3.6) etcd help.go (release-3.7) etcd embed config.go (release-3.6) etcd etcd_features.go (release-3.7) etcdctl README (release-3.6) etcdutl check_command.go (release-3.5) etcd issue #14039: etcd detects data corruption by default etcd PR #20995: server: cleanup zombie membership information etcd CHANGELOG-3.5 etcd Releases kubeadm etcd local.go kubespray etcd_defaults main.yml kubespray etcd.env.j2 kubespray etcdctl.sh.j2 Building a Kubernetes Cluster with Kubespray (2026V.) Upgrading a Kubernetes Cluster with Kubespray (2026V.) How to Write a Postmortem: Blameless Practice and Root Cause Analysis",
+            "wordCount": 5191,
+            "inLanguage": "en",
+            "datePublished": "2026-12-09T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Troubleshooting",
+            "keywords": ["etcd","raft","data-corruption","zombie-member","kubespray","upgrade","kubernetes","postmortem","incident-response","sre","troubleshooting"]
+        }
+        </script>
+    </body>
+</html>

@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    
+
+    <title>Building a Public Helm Chart Repository: From Local Chart to ArtifactHub | somaz</title>
+    <meta name="description" content="An end-to-end walkthrough of publishing a personal Helm chart collection — repository design, CI/CD with chart-releaser-action, GHCR OCI publishing, custom s...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="kubernetes, helm, helm-chart, artifacthub, chart-releaser, github-pages, oci, ghcr, github-actions, devops">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Building a Public Helm Chart Repository: From Local Chart to ArtifactHub | somaz">
+    <meta name="twitter:description" content="An end-to-end walkthrough of publishing a personal Helm chart collection — repository design, CI/CD with chart-releaser-action, GHCR OCI publishing, custom s...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1776654418/building-public-helm-chart-repo-1_rx7dd0.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/kubernetes/building-public-helm-chart-repository/">
+    <meta property="og:title" content="Building a Public Helm Chart Repository: From Local Chart to ArtifactHub | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1776654418/building-public-helm-chart-repo-1_rx7dd0.png">
+    <meta property="og:description" content="An end-to-end walkthrough of publishing a personal Helm chart collection — repository design, CI/CD with chart-releaser-action, GHCR OCI publishing, custom s...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-08T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/kubernetes/building-public-helm-chart-repository/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-08T00:00:00+00:00">
+                            
+
+
+December 8, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>21 min to read</span>
+                </p>
+                <h1 class="post-title">Building a Public Helm Chart Repository: From Local Chart to ArtifactHub</h1>
+                <p class="post-subtitle">Dual distribution with GitHub Pages and OCI registry, custom domain, ArtifactHub registration, and the gotchas in between</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1776654418/building-public-helm-chart-repo-1_rx7dd0.png" alt="Building a Public Helm Chart Repository: From Local Chart to ArtifactHub" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<p>Maintaining a few internal Helm charts inside a monorepo eventually hits a wall — the chart you wrote for one cluster is useful in another, but copying it around drifts versions, breaks CI, and never gets shared with anyone outside your team.</p>
+
+<p>This post walks through extracting a single internal chart into a <strong>public, dual-distributed Helm chart repository</strong>: published both as a classic Helm repo (GitHub Pages, custom subdomain) and an OCI registry (GHCR), discoverable via ArtifactHub, with full CI/CD and governance scaffolding.</p>
+
+<p>The chart used as the running example is <code class="language-plaintext highlighter-rouge">nginx-gateway-cr</code> — custom resources (Gateway, NginxProxy, ServiceMonitor) that complement the upstream NGINX Gateway Fabric controller chart. The patterns here apply to any chart you’d want to share publicly.</p>
+
+<div class="info-box info-box-default-not-check">
+  <strong>What You'll Learn</strong>
+  <p>By the end of this post you'll have:</p>
+  <ul>
+    <li>A monorepo layout that scales to N charts (<code>charts/&lt;name&gt;/</code>)</li>
+    <li>Automated release pipeline using <code>chart-releaser-action</code> + GHCR OCI push</li>
+    <li>Custom subdomain on GitHub Pages with automatic Let's Encrypt TLS</li>
+    <li>ArtifactHub registration for catalog discovery</li>
+    <li><code>values.schema.json</code> for input validation and form rendering</li>
+    <li>Governance docs (CONTRIBUTING, SECURITY, PR/issue templates)</li>
+    <li>A <code>Makefile</code> with multi-chart aware targets (<code>lint</code>, <code>bump</code>, <code>scaffold</code>)</li>
+    <li>Risk mitigation for the inevitable "what if my domain expires?" question</li>
+  </ul>
+</div>
+
+<div style="width: 100%; margin: 20px auto;">
+  <div class="mermaid">
+    graph LR
+      A[Local chart in monorepo] --&gt; B[Public helm-charts repo]
+      B --&gt; C[GitHub Actions: chart-releaser]
+      C --&gt; D[gh-pages branch<br />index.yaml]
+      C --&gt; E[GitHub Releases<br />chart .tgz]
+      C --&gt; F[GHCR OCI<br />oci://ghcr.io/...]
+      D --&gt; G[Custom domain<br />charts.example.com]
+      G --&gt; H[ArtifactHub<br />catalog]
+
+      style A fill:#bbdefb,stroke:#333,stroke-width:1px
+      style B fill:#90caf9,stroke:#333,stroke-width:1px
+      style C fill:#64b5f6,stroke:#333,stroke-width:1px
+      style D fill:#42a5f5,stroke:#333,stroke-width:1px,color:#fff
+      style E fill:#42a5f5,stroke:#333,stroke-width:1px,color:#fff
+      style F fill:#42a5f5,stroke:#333,stroke-width:1px,color:#fff
+      style G fill:#1e88e5,stroke:#333,stroke-width:1px,color:#fff
+      style H fill:#1976d2,stroke:#333,stroke-width:1px,color:#fff
+  </div>
+</div>
+
+<p><br /><br /></p>
+
+<h2 id="why-a-dedicated-charts-repository">Why a Dedicated Charts Repository?</h2>
+
+<p>Before extracting, it’s worth being honest about whether the move is justified. Three questions decided it for me:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Answer</th>
+      <th>Implication</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Will this chart be reused in another cluster or by another team?</td>
+      <td>Yes (eventually)</td>
+      <td>Extract — copy/paste drifts immediately</td>
+    </tr>
+    <tr>
+      <td>Are there other internal charts that might join later?</td>
+      <td>Yes — at least 2-3 candidates</td>
+      <td>Use a <strong>monorepo</strong> layout (<code class="language-plaintext highlighter-rouge">charts/&lt;name&gt;/</code>) instead of one repo per chart</td>
+    </tr>
+    <tr>
+      <td>Is discoverability a goal?</td>
+      <td>Yes — want ArtifactHub catalog presence</td>
+      <td>Need both a clean public URL and proper metadata</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>The monorepo decision matters: industry leaders like <code class="language-plaintext highlighter-rouge">bitnami/charts</code>, <code class="language-plaintext highlighter-rouge">prometheus-community/helm-charts</code>, and <code class="language-plaintext highlighter-rouge">grafana/helm-charts</code> all use this pattern. ArtifactHub indexes individual charts by <code class="language-plaintext highlighter-rouge">Chart.yaml</code> <code class="language-plaintext highlighter-rouge">name</code> field, so the repo name doesn’t affect chart discoverability — only the chart name does.</p>
+
+<p><br /></p>
+
+<h3 id="repository-naming">Repository naming</h3>
+
+<p><code class="language-plaintext highlighter-rouge">helm-charts</code> is generic but appropriate when paired with your username/org. The full path <code class="language-plaintext highlighter-rouge">github.com/&lt;user&gt;/helm-charts</code> is unambiguous. Other candidates considered:</p>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">&lt;user&gt;-charts</code> — explicit branding, slightly redundant</li>
+  <li><code class="language-plaintext highlighter-rouge">helm-deck</code> — creative, but breaks pattern with my existing <code class="language-plaintext highlighter-rouge">helm-*-template</code> repos</li>
+  <li><code class="language-plaintext highlighter-rouge">&lt;chart-name&gt;-chart</code> — only works for single-chart repos</li>
+</ul>
+
+<p>If you’re starting from a <code class="language-plaintext highlighter-rouge">*-template</code> lineage (e.g., <code class="language-plaintext highlighter-rouge">helm-chart-template</code>, <code class="language-plaintext highlighter-rouge">helm-base-app-template</code>), <code class="language-plaintext highlighter-rouge">helm-charts</code> (plural, “actual collection”) forms a clean naming pair.</p>
+
+<p><br /><br /></p>
+
+<h2 id="repository-layout">Repository Layout</h2>
+
+<p>The final layout — extensible to N charts:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>helm-charts/
+├── .github/
+│   ├── CODEOWNERS                                 # * @&lt;user&gt;
+│   ├── dependabot.yml                             # github-actions weekly
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── config.yml                             # issue chooser
+│   │   ├── bug_report.yml
+│   │   └── feature_request.yml
+│   └── workflows/
+│       ├── lint.yml                               # ct lint + helm template + kubeconform
+│       ├── release.yml                            # chart-releaser + GHCR OCI
+│       ├── gitlab-mirror.yml                      # backup mirror
+│       ├── dependabot-auto-merge.yml
+│       ├── stale-issues.yml
+│       ├── issue-greeting.yml
+│       └── contributors.yml
+├── charts/
+│   └── nginx-gateway-cr/
+│       ├── Chart.yaml
+│       ├── values.yaml
+│       ├── values.schema.json                     # JSON Schema (draft-07)
+│       ├── README.md
+│       ├── .helmignore
+│       └── templates/
+│           ├── _helpers.tpl
+│           ├── gateways.yaml
+│           ├── nginxproxies.yaml
+│           ├── servicemonitor-controller.yaml
+│           ├── servicemonitor-dataplane.yaml
+│           ├── referencegrants.yaml
+│           └── NOTES.txt
+├── README.md
+├── CONTRIBUTING.md
+├── CONTRIBUTORS.md                                # auto-generated
+├── SECURITY.md
+├── Makefile                                       # local automation
+├── LICENSE                                        # Apache-2.0
+├── artifacthub-repo.yml                           # ownership claim
+└── .gitignore
+</code></pre></div></div>
+
+<p><strong>License</strong>: Apache-2.0 is the de facto choice for the Kubernetes / Helm ecosystem (Helm itself, Kubernetes, NGINX Gateway Fabric, all major chart collections use it). It carries an explicit patent grant — fewer law-team conversations when a company adopts your chart.</p>
+
+<p><br /><br /></p>
+
+<h2 id="chart-design-extensibility-first">Chart Design: Extensibility First</h2>
+
+<p>The internal version of <code class="language-plaintext highlighter-rouge">nginx-gateway-cr</code> was simple — just enough fields for the two clusters that used it. Going public meant designing for users you’ll never meet, with clusters you’ll never see.</p>
+
+<p><br /></p>
+
+<h3 id="five-extensibility-patterns">Five extensibility patterns</h3>
+
+<p><strong>1. Empty-by-default</strong></p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># values.yaml</span>
+<span class="na">gateways</span><span class="pi">:</span> <span class="pi">[]</span>
+<span class="na">referenceGrants</span><span class="pi">:</span> <span class="pi">[]</span>
+<span class="na">serviceMonitor</span><span class="pi">:</span>
+  <span class="na">controller</span><span class="pi">:</span>
+    <span class="na">enabled</span><span class="pi">:</span> <span class="kc">false</span>
+  <span class="na">dataplane</span><span class="pi">:</span>
+    <span class="na">enabled</span><span class="pi">:</span> <span class="kc">false</span>
+</code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">helm install</code> with no values produces zero resources. This is the safe no-op default — users opt in by populating <code class="language-plaintext highlighter-rouge">gateways</code>. No surprise resources show up in <code class="language-plaintext highlighter-rouge">default</code> namespace.</p>
+
+<p><br /></p>
+
+<p><strong>2. Defaults + per-entry overrides</strong></p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">proxy</span><span class="pi">:</span>                          <span class="c1"># global defaults</span>
+  <span class="na">replicas</span><span class="pi">:</span> <span class="m">1</span>
+  <span class="na">service</span><span class="pi">:</span>
+    <span class="na">externalTrafficPolicy</span><span class="pi">:</span> <span class="s">Cluster</span>
+
+<span class="na">gateways</span><span class="pi">:</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">app</span>
+    <span class="na">loadBalancerIP</span><span class="pi">:</span> <span class="s">10.0.0.10</span>
+    <span class="na">proxy</span><span class="pi">:</span>                      <span class="c1"># per-gateway override (deep-merged)</span>
+      <span class="na">replicas</span><span class="pi">:</span> <span class="m">3</span>
+      <span class="na">service</span><span class="pi">:</span>
+        <span class="na">annotations</span><span class="pi">:</span>
+          <span class="na">metallb.universe.tf/address-pool</span><span class="pi">:</span> <span class="s">prod-pool</span>
+</code></pre></div></div>
+
+<p>In templates, <code class="language-plaintext highlighter-rouge">mergeOverwrite (deepCopy $defaultProxy) (default dict $gw.proxy)</code> produces the final spec — users only set what differs from the default.</p>
+
+<p><br /></p>
+
+<p><strong>3. Shorthand + full-control coexistence</strong></p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># Shorthand for the common case (HTTP + HTTPS termination)</span>
+<span class="na">gateways</span><span class="pi">:</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">app</span>
+    <span class="na">https</span><span class="pi">:</span>
+      <span class="na">enabled</span><span class="pi">:</span> <span class="kc">true</span>
+      <span class="na">hostname</span><span class="pi">:</span> <span class="s2">"</span><span class="s">*.example.com"</span>
+      <span class="na">tlsSecretName</span><span class="pi">:</span> <span class="s">wildcard-example-tls</span>
+
+  <span class="c1"># Or full listener override for non-trivial cases (TLS Passthrough, TCP, gRPC)</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">tcp</span>
+    <span class="na">listeners</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">tls-passthrough</span>
+        <span class="na">protocol</span><span class="pi">:</span> <span class="s">TLS</span>
+        <span class="na">port</span><span class="pi">:</span> <span class="m">8443</span>
+        <span class="na">tls</span><span class="pi">:</span>
+          <span class="na">mode</span><span class="pi">:</span> <span class="s">Passthrough</span>
+        <span class="na">allowedRoutes</span><span class="pi">:</span>
+          <span class="na">kinds</span><span class="pi">:</span>
+            <span class="pi">-</span> <span class="na">kind</span><span class="pi">:</span> <span class="s">TLSRoute</span>
+</code></pre></div></div>
+
+<p>If <code class="language-plaintext highlighter-rouge">listeners</code> is set, the shorthand is ignored. Best of both worlds — easy default, full power when needed.</p>
+
+<p><br /></p>
+
+<p><strong>4. Escape hatches for everything else</strong></p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">proxy</span><span class="pi">:</span>
+  <span class="na">kubernetesExtra</span><span class="pi">:</span> <span class="pi">{}</span>     <span class="c1"># merged into spec.kubernetes</span>
+  <span class="na">specExtra</span><span class="pi">:</span> <span class="pi">{}</span>           <span class="c1"># merged into spec (top-level)</span>
+</code></pre></div></div>
+
+<p>NGF’s <code class="language-plaintext highlighter-rouge">NginxProxy</code> CRD has dozens of fields. Surfacing every one as a first-class value clutters the schema. Surfacing the common ones (replicas, resources, externalTrafficPolicy, logging, rewriteClientIP, telemetry, ipFamily) and providing two escape-hatch keys (<code class="language-plaintext highlighter-rouge">kubernetesExtra</code>, <code class="language-plaintext highlighter-rouge">specExtra</code>) lets users reach any field without waiting for a chart update.</p>
+
+<p><br /></p>
+
+<p><strong>5. Schema-validated input</strong></p>
+
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="err">//</span><span class="w"> </span><span class="err">values.schema.json</span><span class="w"> </span><span class="err">(excerpt)</span><span class="w">
+</span><span class="p">{</span><span class="w">
+  </span><span class="nl">"$schema"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://json-schema.org/draft-07/schema#"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"proxy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span><span class="p">,</span><span class="w">
+      </span><span class="nl">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w">
+      </span><span class="nl">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+        </span><span class="nl">"replicas"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"integer"</span><span class="p">,</span><span class="w"> </span><span class="nl">"minimum"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">},</span><span class="w">
+        </span><span class="nl">"service"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+          </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span><span class="p">,</span><span class="w">
+          </span><span class="nl">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+            </span><span class="nl">"externalTrafficPolicy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+              </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span><span class="p">,</span><span class="w">
+              </span><span class="nl">"enum"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Cluster"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Local"</span><span class="p">]</span><span class="w">
+            </span><span class="p">}</span><span class="w">
+          </span><span class="p">}</span><span class="w">
+        </span><span class="p">}</span><span class="w">
+      </span><span class="p">}</span><span class="w">
+    </span><span class="p">}</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">helm install</code> runs this automatically. Negative replicas, typos in enum values, unknown top-level keys — all rejected before a single Kubernetes object is created. As a bonus, ArtifactHub renders a values entry form on the chart page using this schema.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">$ </span>helm template t charts/nginx-gateway-cr <span class="nt">--set</span> proxy.replicas<span class="o">=</span><span class="nt">-1</span>
+Error: values don<span class="s1">'t meet the specifications of the schema(s) in the following chart(s):
+nginx-gateway-cr:
+- proxy.replicas: Must be greater than or equal to 0
+</span></code></pre></div></div>
+
+<p><br /><br /></p>
+
+<h2 id="cicd-workflows">CI/CD Workflows</h2>
+
+<p>Eight workflows. Each does one thing.</p>
+
+<p><br /></p>
+
+<h3 id="lintyml--pr-validation"><code class="language-plaintext highlighter-rouge">lint.yml</code> — PR validation</h3>
+
+<script src="https://gist.github.com/somaz94/d3f3eaa5cb839e79115a3e065060196e.js"></script>
+
+<p>Three layers of validation:</p>
+<ol>
+  <li><strong><code class="language-plaintext highlighter-rouge">ct lint</code></strong> — chart-testing’s standard checks (Chart.yaml, README, version increment)</li>
+  <li><strong><code class="language-plaintext highlighter-rouge">helm template</code></strong> — catches template syntax errors and schema violations</li>
+  <li><strong><code class="language-plaintext highlighter-rouge">kubeconform</code></strong> — validates rendered manifests against Kubernetes core + CRD schemas (using the <a href="https://github.com/datreeio/CRDs-catalog">datreeio CRDs catalog</a>)</li>
+</ol>
+
+<p><br /></p>
+
+<h3 id="releaseyml--main-push-triggers-everything"><code class="language-plaintext highlighter-rouge">release.yml</code> — main push triggers everything</h3>
+
+<script src="https://gist.github.com/somaz94/b053ff0b6c95016a657755df043057e2.js"></script>
+
+<p><br /></p>
+
+<p>Two important details:</p>
+
+<ul>
+  <li><strong>Trigger is <code class="language-plaintext highlighter-rouge">Chart.yaml</code> <code class="language-plaintext highlighter-rouge">version</code> bump, not a git tag</strong>. <code class="language-plaintext highlighter-rouge">chart-releaser-action</code> reads the <code class="language-plaintext highlighter-rouge">Chart.yaml</code> <code class="language-plaintext highlighter-rouge">version</code>, sees it’s higher than the last released, and creates a tag (<code class="language-plaintext highlighter-rouge">&lt;chart&gt;-&lt;version&gt;</code>) automatically. You never run <code class="language-plaintext highlighter-rouge">git tag</code> manually.</li>
+  <li><strong><code class="language-plaintext highlighter-rouge">concurrency.cancel-in-progress: false</code></strong> — releases must run to completion. Cancelling a release halfway leaves an inconsistent state (tag created but no .tgz, or vice versa).</li>
+</ul>
+
+<p><br /></p>
+
+<h3 id="supplementary-workflows">Supplementary workflows</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Workflow</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">gitlab-mirror.yml</code></td>
+      <td>Backup mirror to GitLab on every main push</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">dependabot-auto-merge.yml</code></td>
+      <td>Squash-merge minor/patch dependency PRs automatically</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">stale-issues.yml</code></td>
+      <td>Mark inactive issues stale after 30 days, close after 7</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">issue-greeting.yml</code></td>
+      <td>Welcome message on every new issue</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">contributors.yml</code></td>
+      <td>Auto-update <code class="language-plaintext highlighter-rouge">CONTRIBUTORS.md</code> after release</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><br /><br /></p>
+
+<h2 id="distribution-static--oci-dual">Distribution: Static + OCI Dual</h2>
+
+<p>There are two ways to publish Helm charts publicly. Most projects pick one. We do both.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th> </th>
+      <th>GitHub Pages (static)</th>
+      <th>GHCR (OCI)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>User command</td>
+      <td><code class="language-plaintext highlighter-rouge">helm repo add</code> then <code class="language-plaintext highlighter-rouge">helm install</code></td>
+      <td><code class="language-plaintext highlighter-rouge">helm install oci://...</code> (single command)</td>
+    </tr>
+    <tr>
+      <td>Helm version</td>
+      <td>3.0+</td>
+      <td>3.8+ required</td>
+    </tr>
+    <tr>
+      <td>ArtifactHub</td>
+      <td>✅ Auto-indexed via <code class="language-plaintext highlighter-rouge">index.yaml</code></td>
+      <td>⚠️ Manual registration</td>
+    </tr>
+    <tr>
+      <td>Discoverability</td>
+      <td>Strong (search via ArtifactHub)</td>
+      <td>Weaker (need to know URL)</td>
+    </tr>
+    <tr>
+      <td>Auth model</td>
+      <td>Public HTTP</td>
+      <td>Token auth (supports private)</td>
+    </tr>
+    <tr>
+      <td>Hosting</td>
+      <td>GitHub Pages (free)</td>
+      <td>GHCR storage (free tier)</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Why both?</strong> ArtifactHub discoverability comes from the static repo. OCI is the modern standard and provides a fallback if anything happens to your custom domain (more on that later). Cost is near-zero — chart-releaser already produces the <code class="language-plaintext highlighter-rouge">.tgz</code>; pushing it to a second destination is a few extra bash lines.</p>
+
+<p><br /><br /></p>
+
+<h2 id="bootstrap-gotcha-1-the-gh-pages-chicken-and-egg">Bootstrap Gotcha #1: The gh-pages Chicken-and-Egg</h2>
+
+<p>Your first push triggers the release workflow, which fails like this:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>fatal: invalid reference: origin/gh-pages
+Error: exit status 128
+</code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">chart-releaser-action</code> expects a <code class="language-plaintext highlighter-rouge">gh-pages</code> branch to already exist — it adds the new <code class="language-plaintext highlighter-rouge">index.yaml</code> and <code class="language-plaintext highlighter-rouge">.tgz</code> to it via a regular commit. On a fresh repo, there is no <code class="language-plaintext highlighter-rouge">gh-pages</code> branch.</p>
+
+<p><strong>Fix</strong> — create an empty orphan branch once, manually:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>git switch <span class="nt">--orphan</span> gh-pages
+git commit <span class="nt">--allow-empty</span> <span class="nt">-m</span> <span class="s2">"chore: initialize gh-pages branch"</span>
+git push <span class="nt">-u</span> origin gh-pages
+git switch main
+</code></pre></div></div>
+
+<p>Then re-run the failed release workflow. From this point on, chart-releaser maintains gh-pages on its own.</p>
+
+<div class="info-box info-box-default-not-check">
+  <strong>Why doesn't chart-releaser-action bootstrap this?</strong>
+  <p>The action assumes you've already configured GitHub Pages, which most users do before their first release. Doing it on a brand-new repo with no Pages setup hits this edge case. There's an open discussion about adding auto-bootstrap, but for now, the manual workaround is the recommended path.</p>
+</div>
+
+<p><br /><br /></p>
+
+<h2 id="custom-domain-setup">Custom Domain Setup</h2>
+
+<p>The default URL is <code class="language-plaintext highlighter-rouge">https://&lt;user&gt;.github.io/helm-charts</code>, which works fine — but if you (like most personal-account users) have a custom domain on your <code class="language-plaintext highlighter-rouge">&lt;user&gt;.github.io</code> profile site (e.g., for a blog), every project page inherits a 301 redirect to that custom domain:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>https://&lt;user&gt;.github.io/helm-charts/index.yaml
+  → 301 Moved Permanently
+  → http://&lt;your-blog-domain&gt;/helm-charts/index.yaml
+</code></pre></div></div>
+
+<p>This is a problem because <strong>ArtifactHub does not follow 301 redirects</strong> when probing the URL. Registration fails with:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>An error occurred adding the repository: invalid input:
+the url provided does not point to a valid Helm repository
+</code></pre></div></div>
+
+<p><strong>Solution</strong> — use a dedicated subdomain. Three steps:</p>
+
+<p><br /></p>
+
+<h3 id="1-dns--add-a-cname-record">1. DNS — add a CNAME record</h3>
+
+<p>At your DNS provider:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Host</th>
+      <th>Value</th>
+      <th>TTL</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">CNAME</code></td>
+      <td><code class="language-plaintext highlighter-rouge">charts</code></td>
+      <td><code class="language-plaintext highlighter-rouge">&lt;user&gt;.github.io</code></td>
+      <td><code class="language-plaintext highlighter-rouge">180</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>Verify propagation:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>dig +short charts.example.com
+<span class="c"># expected:</span>
+<span class="c"># &lt;user&gt;.github.io.</span>
+<span class="c"># 185.199.108.153</span>
+<span class="c"># 185.199.109.153</span>
+<span class="c"># 185.199.110.153</span>
+<span class="c"># 185.199.111.153</span>
+</code></pre></div></div>
+
+<p>(Those IPs are GitHub Pages anycast; you’ll see them when DNS resolves correctly.)</p>
+
+<p><br /></p>
+
+<h3 id="2-cname-file-in-the-gh-pages-branch">2. CNAME file in the gh-pages branch</h3>
+
+<p>GitHub Pages reads a <code class="language-plaintext highlighter-rouge">CNAME</code> file from the served branch root to know which domain to serve. Add it to <code class="language-plaintext highlighter-rouge">gh-pages</code>:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>git switch gh-pages
+git pull <span class="nt">--rebase</span> origin gh-pages
+<span class="nb">echo</span> <span class="s2">"charts.example.com"</span> <span class="o">&gt;</span> CNAME
+git add CNAME
+git commit <span class="nt">-m</span> <span class="s2">"chore: add CNAME for charts.example.com custom domain"</span>
+git push origin gh-pages
+git switch main
+</code></pre></div></div>
+
+<p><br /></p>
+
+<h3 id="3-enable-https-in-github-pages-settings">3. Enable HTTPS in GitHub Pages settings</h3>
+
+<p>In your repo: <strong>Settings → Pages</strong>.</p>
+
+<ul>
+  <li>After the CNAME file is pushed, GitHub auto-detects the custom domain</li>
+  <li>Wait 1-3 minutes for the DNS check to pass (✓ next to the domain)</li>
+  <li>Check <strong>“Enforce HTTPS”</strong> — GitHub provisions a Let’s Encrypt certificate (1-15 minutes)</li>
+</ul>
+
+<p><br /></p>
+
+<h3 id="4-verify">4. Verify</h3>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>curl <span class="nt">-I</span> https://charts.example.com/index.yaml
+<span class="c"># HTTP/2 200</span>
+<span class="c"># content-type: text/yaml</span>
+</code></pre></div></div>
+
+<p><br /><br /></p>
+
+<h2 id="artifacthub-registration">ArtifactHub Registration</h2>
+
+<p>With the URL working, register on <a href="https://artifacthub.io">artifacthub.io</a>.</p>
+
+<p><br /></p>
+
+<h3 id="step-1-create-the-metadata-file">Step 1: Create the metadata file</h3>
+
+<p>Add <code class="language-plaintext highlighter-rouge">artifacthub-repo.yml</code> to your repo (you can leave the ID blank temporarily):</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># artifacthub-repo.yml</span>
+<span class="na">repositoryID</span><span class="pi">:</span> <span class="s2">"</span><span class="s">"</span>
+<span class="na">owners</span><span class="pi">:</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">&lt;your-github-handle&gt;</span>
+    <span class="na">email</span><span class="pi">:</span> <span class="s">&lt;your-email&gt;</span>
+</code></pre></div></div>
+
+<p>This file claims ownership when ArtifactHub fetches it. <strong>It must be served at the same URL as <code class="language-plaintext highlighter-rouge">index.yaml</code></strong> — meaning the <code class="language-plaintext highlighter-rouge">gh-pages</code> branch root, not <code class="language-plaintext highlighter-rouge">main</code>. <code class="language-plaintext highlighter-rouge">chart-releaser</code> doesn’t copy it automatically, so add it manually once:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>git switch gh-pages
+git checkout main <span class="nt">--</span> artifacthub-repo.yml
+git add artifacthub-repo.yml
+git commit <span class="nt">-m</span> <span class="s2">"chore: add ArtifactHub repository metadata"</span>
+git push origin gh-pages
+git switch main
+</code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">chart-releaser</code> doesn’t delete files on <code class="language-plaintext highlighter-rouge">gh-pages</code>, so this stays in place forever — no automation needed.</p>
+
+<p><br /></p>
+
+<h3 id="step-2-register-the-repository">Step 2: Register the repository</h3>
+
+<p><a href="https://artifacthub.io">artifacthub.io</a> → Sign in (GitHub OAuth, free) → Control Panel → <strong>Add repository</strong>:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Value</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Kind</td>
+      <td><strong>Helm charts</strong></td>
+      <td>OCI is a separate kind</td>
+    </tr>
+    <tr>
+      <td>Name</td>
+      <td><code class="language-plaintext highlighter-rouge">&lt;your-handle&gt;</code></td>
+      <td>This becomes the <code class="language-plaintext highlighter-rouge">helm repo add</code> alias</td>
+    </tr>
+    <tr>
+      <td>Display name</td>
+      <td><code class="language-plaintext highlighter-rouge">&lt;Your Handle&gt; Helm Charts</code></td>
+      <td>Shown in catalog</td>
+    </tr>
+    <tr>
+      <td>URL</td>
+      <td><code class="language-plaintext highlighter-rouge">https://charts.example.com</code></td>
+      <td>Your custom domain</td>
+    </tr>
+    <tr>
+      <td>Disabled</td>
+      <td>OFF</td>
+      <td>Keep visible in catalog</td>
+    </tr>
+    <tr>
+      <td>Security scanner disabled</td>
+      <td>OFF</td>
+      <td>Trivy auto-scans referenced container images</td>
+    </tr>
+  </tbody>
+</table>
+
+<p>ArtifactHub assigns a <code class="language-plaintext highlighter-rouge">repositoryID</code> (UUID). Copy it back into <code class="language-plaintext highlighter-rouge">artifacthub-repo.yml</code>, commit on <code class="language-plaintext highlighter-rouge">main</code> and <code class="language-plaintext highlighter-rouge">gh-pages</code>, push.</p>
+
+<p><br /></p>
+
+<h3 id="step-3-wait">Step 3: Wait</h3>
+
+<p>ArtifactHub auto-syncs every ~30 minutes. After the first sync:</p>
+<ul>
+  <li>Your charts appear in the catalog</li>
+  <li>A “Verified Publisher” badge shows up (if <code class="language-plaintext highlighter-rouge">repositoryID</code> matches)</li>
+  <li>The <code class="language-plaintext highlighter-rouge">values.schema.json</code> powers an interactive form on each chart page</li>
+</ul>
+
+<p><br /><br /></p>
+
+<h2 id="risk-what-if-my-domain-expires">Risk: What if My Domain Expires?</h2>
+
+<p>Inevitable question. Honest answer:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Resource</th>
+      <th>Impact if <code class="language-plaintext highlighter-rouge">charts.example.com</code> dies</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">helm repo add ...</code> (new install)</td>
+      <td>❌ DNS failure</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">helm repo update</code></td>
+      <td>❌ Failure</td>
+    </tr>
+    <tr>
+      <td>Already-installed releases</td>
+      <td>✅ Helm caches the .tgz locally</td>
+    </tr>
+    <tr>
+      <td>ArtifactHub catalog entry</td>
+      <td>⚠️ Marked unreachable, eventually dropped</td>
+    </tr>
+    <tr>
+      <td><strong>OCI install (<code class="language-plaintext highlighter-rouge">oci://ghcr.io/...</code>)</strong></td>
+      <td>✅ <strong>Unaffected</strong> — GitHub-owned domain</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>This is exactly why we publish to both.</strong> The OCI distribution on GHCR is the safety net. If the custom domain ever goes down, users can switch to:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>helm <span class="nb">install</span> &lt;release&gt; oci://ghcr.io/&lt;user&gt;/charts/&lt;chart-name&gt; <span class="nt">--version</span> &lt;ver&gt;
+</code></pre></div></div>
+
+<p>And nothing else needs to change. To make this concrete in your README, list both methods (with OCI prominently as a backup option), and turn on auto-renewal for your domain at the registrar — most expirations are forgotten cards, not deliberate non-renewals.</p>
+
+<p><br /><br /></p>
+
+<h2 id="local-tooling--a-multi-chart-aware-makefile">Local Tooling — A Multi-Chart Aware Makefile</h2>
+
+<p>A <code class="language-plaintext highlighter-rouge">Makefile</code> is small enough to be worth it even for a single chart, and pays off as charts multiply. The pattern uses <code class="language-plaintext highlighter-rouge">CHART=&lt;name&gt;</code> to scope to one chart, defaulting to all charts under <code class="language-plaintext highlighter-rouge">charts/</code>:</p>
+
+<script src="https://gist.github.com/somaz94/1bb3eeb1ae2b502da13b2c9321a3c63b.js"></script>
+
+<p><br /></p>
+
+<h3 id="useful-targets">Useful targets</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Target</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make help</code></td>
+      <td>Auto-generated help (kubebuilder-style <code class="language-plaintext highlighter-rouge">awk</code> parser)</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make charts</code></td>
+      <td>List all charts and current versions</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make lint [CHART=...]</code></td>
+      <td><code class="language-plaintext highlighter-rouge">helm lint</code></td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make ct-lint</code></td>
+      <td>chart-testing lint (matches CI)</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make template [CHART=...]</code></td>
+      <td><code class="language-plaintext highlighter-rouge">helm template</code> smoke render</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make validate [CHART=...]</code></td>
+      <td><code class="language-plaintext highlighter-rouge">kubeconform</code> against k8s + CRD schemas</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make ci</code></td>
+      <td>Run all of the above in one go</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make package [CHART=...]</code></td>
+      <td><code class="language-plaintext highlighter-rouge">helm package</code> into <code class="language-plaintext highlighter-rouge">.cr-release-packages/</code></td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make version CHART=&lt;name&gt;</code></td>
+      <td>Print current version</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make bump CHART=&lt;name&gt; LEVEL=&lt;patch/minor/major&gt;</code></td>
+      <td>Bump version in <code class="language-plaintext highlighter-rouge">Chart.yaml</code>, print next steps</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">make scaffold CHART=&lt;new&gt; FROM=&lt;existing&gt;</code></td>
+      <td>Copy an existing chart as starting point</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><br /></p>
+
+<h3 id="bump-implementation"><code class="language-plaintext highlighter-rouge">bump</code> implementation</h3>
+
+<script src="https://gist.github.com/somaz94/dd522fdb09568aab8b76ac1d41ee9e1e.js"></script>
+
+<p><br /></p>
+
+<p>The release flow becomes:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>make bump <span class="nv">CHART</span><span class="o">=</span>nginx-gateway-cr <span class="nv">LEVEL</span><span class="o">=</span>patch
+<span class="c"># edit Chart.yaml's artifacthub.io/changes annotation</span>
+git commit <span class="nt">-am</span> <span class="s2">"feat(nginx-gateway-cr): describe change"</span>
+git push    <span class="c"># release.yml auto-triggers</span>
+</code></pre></div></div>
+
+<p><br /><br /></p>
+
+<h2 id="governance-files">Governance Files</h2>
+
+<p>For a public chart repo, four small additions raise the bar significantly:</p>
+
+<p><br /></p>
+
+<h3 id="contributingmd"><code class="language-plaintext highlighter-rouge">CONTRIBUTING.md</code></h3>
+
+<p>Documents the PR process, version bump rule, local verification commands, and references the Makefile. Without this, well-intentioned contributors don’t know they need to bump the chart version.</p>
+
+<p><br /></p>
+
+<h3 id="securitymd"><code class="language-plaintext highlighter-rouge">SECURITY.md</code></h3>
+
+<p>Provides a private channel for vulnerability reports (GitHub Security Advisories + email fallback) and sets response time expectations. For an infrastructure chart that could affect production traffic, this matters more than for a typical OSS library.</p>
+
+<p><br /></p>
+
+<h3 id="githubpull_request_templatemd"><code class="language-plaintext highlighter-rouge">.github/PULL_REQUEST_TEMPLATE.md</code></h3>
+
+<p>Auto-populates every PR with a chart-aware checklist:</p>
+
+<div class="language-markdown highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="p">-</span> [ ] Bumped <span class="sb">`version`</span> in <span class="sb">`Chart.yaml`</span> per SemVer
+<span class="p">-</span> [ ] Added an entry under <span class="sb">`artifacthub.io/changes`</span> in <span class="sb">`Chart.yaml`</span>
+<span class="p">-</span> [ ] Updated <span class="sb">`values.schema.json`</span> if <span class="sb">`values.yaml`</span> shape changed
+<span class="p">-</span> [ ] Updated the chart's <span class="sb">`README.md`</span> if values or behavior changed
+<span class="p">-</span> [ ] Ran <span class="sb">`helm lint`</span> and <span class="sb">`helm template`</span> locally
+</code></pre></div></div>
+
+<p><br /></p>
+
+<h3 id="githubissue_template"><code class="language-plaintext highlighter-rouge">.github/ISSUE_TEMPLATE/*</code></h3>
+
+<p>YAML-based form templates that ask for chart name, chart version, helm version, k8s version, values used, expected vs actual behavior. Without this, debugging starts with five back-and-forth comments.</p>
+
+<p>A <code class="language-plaintext highlighter-rouge">config.yml</code> adds a “Security vulnerability” link pointing to <code class="language-plaintext highlighter-rouge">SECURITY.md</code> and disables blank issues so users always pick a template.</p>
+
+<p><br /><br /></p>
+
+<h2 id="lessons-learned">Lessons Learned</h2>
+
+<p>Things I wish someone had told me before I started:</p>
+
+<ol>
+  <li>
+    <p><strong>chart-releaser-action does not bootstrap <code class="language-plaintext highlighter-rouge">gh-pages</code>.</strong> Create the orphan branch manually before your first release, or you’ll spend ten minutes debugging a misleading error.</p>
+  </li>
+  <li>
+    <p><strong>ArtifactHub does not follow HTTP 301 redirects.</strong> If your <code class="language-plaintext highlighter-rouge">&lt;user&gt;.github.io</code> profile site has a custom domain, you cannot register a project repo without using a dedicated subdomain.</p>
+  </li>
+  <li>
+    <p><strong><code class="language-plaintext highlighter-rouge">artifacthub-repo.yml</code> lives on <code class="language-plaintext highlighter-rouge">gh-pages</code>, not <code class="language-plaintext highlighter-rouge">main</code>.</strong> It must be served at the same URL as <code class="language-plaintext highlighter-rouge">index.yaml</code> for ownership verification.</p>
+  </li>
+  <li>
+    <p><strong><code class="language-plaintext highlighter-rouge">chart-releaser-action</code> doesn’t delete files on <code class="language-plaintext highlighter-rouge">gh-pages</code>.</strong> This means files you add manually (CNAME, artifacthub-repo.yml) stay in place forever — no automation needed.</p>
+  </li>
+  <li>
+    <p><strong><code class="language-plaintext highlighter-rouge">Chart.yaml</code> <code class="language-plaintext highlighter-rouge">version</code> bump is the release trigger, not git tags.</strong> Conventional <code class="language-plaintext highlighter-rouge">v1.0.0</code>-style tagging doesn’t apply; chart-releaser creates <code class="language-plaintext highlighter-rouge">&lt;chart&gt;-&lt;version&gt;</code> tags automatically.</p>
+  </li>
+  <li>
+    <p><strong>Chart <code class="language-plaintext highlighter-rouge">.tgz</code> files are hosted as GitHub Release attachments, not on <code class="language-plaintext highlighter-rouge">gh-pages</code> directly.</strong> The <code class="language-plaintext highlighter-rouge">index.yaml</code> on <code class="language-plaintext highlighter-rouge">gh-pages</code> references those download URLs. This is <code class="language-plaintext highlighter-rouge">chart-releaser-action</code>’s standard behavior.</p>
+  </li>
+  <li>
+    <p><strong>OCI distribution is your insurance policy</strong> for the day your custom domain expires. The setup cost is a few lines of bash; the recovery value is incalculable.</p>
+  </li>
+  <li>
+    <p><strong><code class="language-plaintext highlighter-rouge">values.schema.json</code> is the highest-ROI single addition</strong> to a chart. It catches user mistakes early, generates an ArtifactHub form, and documents the schema in a machine-readable way — all from one file.</p>
+  </li>
+  <li>
+    <p><strong>Per-chart <code class="language-plaintext highlighter-rouge">artifacthub.io/changes</code> annotation</strong> in <code class="language-plaintext highlighter-rouge">Chart.yaml</code> powers the “What’s new” tab on ArtifactHub. Far better UX than expecting users to read commit messages.</p>
+  </li>
+  <li>
+    <p><strong>Add <code class="language-plaintext highlighter-rouge">dependabot-auto-merge.yml</code> from day one.</strong> Otherwise dependency PRs pile up and you stop reading them, which defeats dependabot’s purpose.</p>
+  </li>
+</ol>
+
+<p><br /><br /></p>
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>Setting up a public Helm chart repository is mostly plumbing — the hard part isn’t writing the chart, it’s connecting GitHub Actions, GitHub Pages, GHCR, custom DNS, and ArtifactHub into a pipeline that just works. None of these systems individually is complex; the friction is at the seams.</p>
+
+<p>The patterns in this post are battle-tested and documented for future me as much as for anyone reading. If you’re publishing a chart and want a working blueprint, start with this repository structure, the two main workflows, and the bootstrap gotchas — the rest scales naturally as your chart collection grows.</p>
+
+<p>If you want to see the working result, the <a href="https://github.com/somaz94/helm-charts">helm-charts repository on GitHub</a> ships exactly what’s described here.</p>
+
+<p><br /><br /></p>
+
+<h2 id="reference">Reference</h2>
+
+<ul>
+  <li><a href="https://github.com/helm/chart-releaser-action">Helm chart-releaser-action</a></li>
+  <li><a href="https://github.com/helm/chart-testing">chart-testing</a></li>
+  <li><a href="https://github.com/yannh/kubeconform">kubeconform</a></li>
+  <li><a href="https://github.com/datreeio/CRDs-catalog">datreeio CRDs catalog</a></li>
+  <li><a href="https://artifacthub.io/docs/topics/repositories/helm-charts/">ArtifactHub Helm repository docs</a></li>
+  <li><a href="https://helm.sh/docs/topics/registries/">Helm OCI registries</a></li>
+  <li><a href="https://gateway-api.sigs.k8s.io/">Gateway API</a></li>
+  <li><a href="https://github.com/nginx/nginx-gateway-fabric">NGINX Gateway Fabric</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/cs/appliance/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767938319/appliance-1_pgo0ah.png" alt="IT Appliances Complete Guide: Purpose-Built Infrastructure Solutions">
+                                    
+                                    <h3>IT Appliances Complete Guide: Purpose-Built Infrastructure Solutions</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/kubernetes/k8s-pod-termination/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767950385/kubernetes-cordon-uncordon-drain-scale-1_z6lcaa.png" alt="Safe Pod Termination in Kubernetes - A Complete Guide">
+                                    
+                                    <h3>Safe Pod Termination in Kubernetes - A Complete Guide</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/cs/spof-blast-radius-isolation-boundary-guide/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1793857991/spof-blast-radius-isolation-boundary-guide_rfomzo.png" alt="Single Point of Failure and Blast Radius: Spares vs Isolation Boundaries">
+                                    
+                                    <h3>Single Point of Failure and Blast Radius: Spares vs Isolation Boundaries</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="21">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/troubleshooting/kubernetes-etcd-data-inconsistency-zombie-members/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1794904765/kubernetes-etcd-data-inconsistency-zombie-members-cards_cv3pyg.png" alt="Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members">
+                
+            </div>
+            <h3 class="title">Same Raft Log, Different Disks: etcd Inconsistency and Zombie Members</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;An end-to-end walkthrough of publishing a personal Helm chart collection — repository design, CI/CD with chart-releaser-action, GHCR OCI publishing, custom subdomain on GitHub Pages, ArtifactHub registration, and the bootstrap gotchas no documentation warns you about.&quot;%20https://somaz.blog/category/kubernetes/building-public-helm-chart-repository/%20via%20&#64;&hashtags=kubernetes,helm,helm-chart,artifacthub,chart-releaser,github-pages,oci,ghcr,github-actions,devops"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/kubernetes/building-public-helm-chart-repository/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/kubernetes/building-public-helm-chart-repository/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "Building a Public Helm Chart Repository: From Local Chart to ArtifactHub",
+            "alternativeHeadline": "Dual distribution with GitHub Pages and OCI registry, custom domain, ArtifactHub registration, and the gotchas in between",
+            "description": "An end-to-end walkthrough of publishing a personal Helm chart collection — repository design, CI/CD with chart-releaser-action, GHCR OCI publishing, custom subdomain on GitHub Pages, ArtifactHub registration, and the bootstrap gotchas no documentation warns you about.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1776654418/building-public-helm-chart-repo-1_rx7dd0.png",
+            "url": "https://somaz.blog/category/kubernetes/building-public-helm-chart-repository/",
+            "mainEntityOfPage": "https://somaz.blog/category/kubernetes/building-public-helm-chart-repository/",
+            "articleBody": "Overview Maintaining a few internal Helm charts inside a monorepo eventually hits a wall — the chart you wrote for one cluster is useful in another, but copying it around drifts versions, breaks CI, and never gets shared with anyone outside your team. This post walks through extracting a single internal chart into a public, dual-distributed Helm chart repository: published both as a classic Helm repo (GitHub Pages, custom subdomain) and an OCI registry (GHCR), discoverable via ArtifactHub, with full CI/CD and governance scaffolding. The chart used as the running example is nginx-gateway-cr — custom resources (Gateway, NginxProxy, ServiceMonitor) that complement the upstream NGINX Gateway Fabric controller chart. The patterns here apply to any chart you’d want to share publicly. What You'll Learn By the end of this post you'll have: A monorepo layout that scales to N charts (charts/&lt;name&gt;/) Automated release pipeline using chart-releaser-action + GHCR OCI push Custom subdomain on GitHub Pages with automatic Let's Encrypt TLS ArtifactHub registration for catalog discovery values.schema.json for input validation and form rendering Governance docs (CONTRIBUTING, SECURITY, PR/issue templates) A Makefile with multi-chart aware targets (lint, bump, scaffold) Risk mitigation for the inevitable \"what if my domain expires?\" question graph LR A[Local chart in monorepo] --&gt; B[Public helm-charts repo] B --&gt; C[GitHub Actions: chart-releaser] C --&gt; D[gh-pages branchindex.yaml] C --&gt; E[GitHub Releaseschart .tgz] C --&gt; F[GHCR OCIoci://ghcr.io/...] D --&gt; G[Custom domaincharts.example.com] G --&gt; H[ArtifactHubcatalog] style A fill:#bbdefb,stroke:#333,stroke-width:1px style B fill:#90caf9,stroke:#333,stroke-width:1px style C fill:#64b5f6,stroke:#333,stroke-width:1px style D fill:#42a5f5,stroke:#333,stroke-width:1px,color:#fff style E fill:#42a5f5,stroke:#333,stroke-width:1px,color:#fff style F fill:#42a5f5,stroke:#333,stroke-width:1px,color:#fff style G fill:#1e88e5,stroke:#333,stroke-width:1px,color:#fff style H fill:#1976d2,stroke:#333,stroke-width:1px,color:#fff Why a Dedicated Charts Repository? Before extracting, it’s worth being honest about whether the move is justified. Three questions decided it for me: Question Answer Implication Will this chart be reused in another cluster or by another team? Yes (eventually) Extract — copy/paste drifts immediately Are there other internal charts that might join later? Yes — at least 2-3 candidates Use a monorepo layout (charts/&lt;name&gt;/) instead of one repo per chart Is discoverability a goal? Yes — want ArtifactHub catalog presence Need both a clean public URL and proper metadata The monorepo decision matters: industry leaders like bitnami/charts, prometheus-community/helm-charts, and grafana/helm-charts all use this pattern. ArtifactHub indexes individual charts by Chart.yaml name field, so the repo name doesn’t affect chart discoverability — only the chart name does. Repository naming helm-charts is generic but appropriate when paired with your username/org. The full path github.com/&lt;user&gt;/helm-charts is unambiguous. Other candidates considered: &lt;user&gt;-charts — explicit branding, slightly redundant helm-deck — creative, but breaks pattern with my existing helm-*-template repos &lt;chart-name&gt;-chart — only works for single-chart repos If you’re starting from a *-template lineage (e.g., helm-chart-template, helm-base-app-template), helm-charts (plural, “actual collection”) forms a clean naming pair. Repository Layout The final layout — extensible to N charts: helm-charts/ ├── .github/ │ ├── CODEOWNERS # * @&lt;user&gt; │ ├── dependabot.yml # github-actions weekly │ ├── PULL_REQUEST_TEMPLATE.md │ ├── ISSUE_TEMPLATE/ │ │ ├── config.yml # issue chooser │ │ ├── bug_report.yml │ │ └── feature_request.yml │ └── workflows/ │ ├── lint.yml # ct lint + helm template + kubeconform │ ├── release.yml # chart-releaser + GHCR OCI │ ├── gitlab-mirror.yml # backup mirror │ ├── dependabot-auto-merge.yml │ ├── stale-issues.yml │ ├── issue-greeting.yml │ └── contributors.yml ├── charts/ │ └── nginx-gateway-cr/ │ ├── Chart.yaml │ ├── values.yaml │ ├── values.schema.json # JSON Schema (draft-07) │ ├── README.md │ ├── .helmignore │ └── templates/ │ ├── _helpers.tpl │ ├── gateways.yaml │ ├── nginxproxies.yaml │ ├── servicemonitor-controller.yaml │ ├── servicemonitor-dataplane.yaml │ ├── referencegrants.yaml │ └── NOTES.txt ├── README.md ├── CONTRIBUTING.md ├── CONTRIBUTORS.md # auto-generated ├── SECURITY.md ├── Makefile # local automation ├── LICENSE # Apache-2.0 ├── artifacthub-repo.yml # ownership claim └── .gitignore License: Apache-2.0 is the de facto choice for the Kubernetes / Helm ecosystem (Helm itself, Kubernetes, NGINX Gateway Fabric, all major chart collections use it). It carries an explicit patent grant — fewer law-team conversations when a company adopts your chart. Chart Design: Extensibility First The internal version of nginx-gateway-cr was simple — just enough fields for the two clusters that used it. Going public meant designing for users you’ll never meet, with clusters you’ll never see. Five extensibility patterns 1. Empty-by-default # values.yaml gateways: [] referenceGrants: [] serviceMonitor: controller: enabled: false dataplane: enabled: false helm install with no values produces zero resources. This is the safe no-op default — users opt in by populating gateways. No surprise resources show up in default namespace. 2. Defaults + per-entry overrides proxy: # global defaults replicas: 1 service: externalTrafficPolicy: Cluster gateways: - name: app loadBalancerIP: 10.0.0.10 proxy: # per-gateway override (deep-merged) replicas: 3 service: annotations: metallb.universe.tf/address-pool: prod-pool In templates, mergeOverwrite (deepCopy $defaultProxy) (default dict $gw.proxy) produces the final spec — users only set what differs from the default. 3. Shorthand + full-control coexistence # Shorthand for the common case (HTTP + HTTPS termination) gateways: - name: app https: enabled: true hostname: \"*.example.com\" tlsSecretName: wildcard-example-tls # Or full listener override for non-trivial cases (TLS Passthrough, TCP, gRPC) - name: tcp listeners: - name: tls-passthrough protocol: TLS port: 8443 tls: mode: Passthrough allowedRoutes: kinds: - kind: TLSRoute If listeners is set, the shorthand is ignored. Best of both worlds — easy default, full power when needed. 4. Escape hatches for everything else proxy: kubernetesExtra: {} # merged into spec.kubernetes specExtra: {} # merged into spec (top-level) NGF’s NginxProxy CRD has dozens of fields. Surfacing every one as a first-class value clutters the schema. Surfacing the common ones (replicas, resources, externalTrafficPolicy, logging, rewriteClientIP, telemetry, ipFamily) and providing two escape-hatch keys (kubernetesExtra, specExtra) lets users reach any field without waiting for a chart update. 5. Schema-validated input // values.schema.json (excerpt) { \"$schema\": \"http://json-schema.org/draft-07/schema#\", \"type\": \"object\", \"additionalProperties\": false, \"properties\": { \"proxy\": { \"type\": \"object\", \"additionalProperties\": false, \"properties\": { \"replicas\": { \"type\": \"integer\", \"minimum\": 0 }, \"service\": { \"type\": \"object\", \"properties\": { \"externalTrafficPolicy\": { \"type\": \"string\", \"enum\": [\"Cluster\", \"Local\"] } } } } } } } helm install runs this automatically. Negative replicas, typos in enum values, unknown top-level keys — all rejected before a single Kubernetes object is created. As a bonus, ArtifactHub renders a values entry form on the chart page using this schema. $ helm template t charts/nginx-gateway-cr --set proxy.replicas=-1 Error: values don't meet the specifications of the schema(s) in the following chart(s): nginx-gateway-cr: - proxy.replicas: Must be greater than or equal to 0 CI/CD Workflows Eight workflows. Each does one thing. lint.yml — PR validation Three layers of validation: ct lint — chart-testing’s standard checks (Chart.yaml, README, version increment) helm template — catches template syntax errors and schema violations kubeconform — validates rendered manifests against Kubernetes core + CRD schemas (using the datreeio CRDs catalog) release.yml — main push triggers everything Two important details: Trigger is Chart.yaml version bump, not a git tag. chart-releaser-action reads the Chart.yaml version, sees it’s higher than the last released, and creates a tag (&lt;chart&gt;-&lt;version&gt;) automatically. You never run git tag manually. concurrency.cancel-in-progress: false — releases must run to completion. Cancelling a release halfway leaves an inconsistent state (tag created but no .tgz, or vice versa). Supplementary workflows Workflow Purpose gitlab-mirror.yml Backup mirror to GitLab on every main push dependabot-auto-merge.yml Squash-merge minor/patch dependency PRs automatically stale-issues.yml Mark inactive issues stale after 30 days, close after 7 issue-greeting.yml Welcome message on every new issue contributors.yml Auto-update CONTRIBUTORS.md after release Distribution: Static + OCI Dual There are two ways to publish Helm charts publicly. Most projects pick one. We do both.   GitHub Pages (static) GHCR (OCI) User command helm repo add then helm install helm install oci://... (single command) Helm version 3.0+ 3.8+ required ArtifactHub ✅ Auto-indexed via index.yaml ⚠️ Manual registration Discoverability Strong (search via ArtifactHub) Weaker (need to know URL) Auth model Public HTTP Token auth (supports private) Hosting GitHub Pages (free) GHCR storage (free tier) Why both? ArtifactHub discoverability comes from the static repo. OCI is the modern standard and provides a fallback if anything happens to your custom domain (more on that later). Cost is near-zero — chart-releaser already produces the .tgz; pushing it to a second destination is a few extra bash lines. Bootstrap Gotcha #1: The gh-pages Chicken-and-Egg Your first push triggers the release workflow, which fails like this: fatal: invalid reference: origin/gh-pages Error: exit status 128 chart-releaser-action expects a gh-pages branch to already exist — it adds the new index.yaml and .tgz to it via a regular commit. On a fresh repo, there is no gh-pages branch. Fix — create an empty orphan branch once, manually: git switch --orphan gh-pages git commit --allow-empty -m \"chore: initialize gh-pages branch\" git push -u origin gh-pages git switch main Then re-run the failed release workflow. From this point on, chart-releaser maintains gh-pages on its own. Why doesn't chart-releaser-action bootstrap this? The action assumes you've already configured GitHub Pages, which most users do before their first release. Doing it on a brand-new repo with no Pages setup hits this edge case. There's an open discussion about adding auto-bootstrap, but for now, the manual workaround is the recommended path. Custom Domain Setup The default URL is https://&lt;user&gt;.github.io/helm-charts, which works fine — but if you (like most personal-account users) have a custom domain on your &lt;user&gt;.github.io profile site (e.g., for a blog), every project page inherits a 301 redirect to that custom domain: https://&lt;user&gt;.github.io/helm-charts/index.yaml → 301 Moved Permanently → http://&lt;your-blog-domain&gt;/helm-charts/index.yaml This is a problem because ArtifactHub does not follow 301 redirects when probing the URL. Registration fails with: An error occurred adding the repository: invalid input: the url provided does not point to a valid Helm repository Solution — use a dedicated subdomain. Three steps: 1. DNS — add a CNAME record At your DNS provider: Type Host Value TTL CNAME charts &lt;user&gt;.github.io 180 Verify propagation: dig +short charts.example.com # expected: # &lt;user&gt;.github.io. # 185.199.108.153 # 185.199.109.153 # 185.199.110.153 # 185.199.111.153 (Those IPs are GitHub Pages anycast; you’ll see them when DNS resolves correctly.) 2. CNAME file in the gh-pages branch GitHub Pages reads a CNAME file from the served branch root to know which domain to serve. Add it to gh-pages: git switch gh-pages git pull --rebase origin gh-pages echo \"charts.example.com\" &gt; CNAME git add CNAME git commit -m \"chore: add CNAME for charts.example.com custom domain\" git push origin gh-pages git switch main 3. Enable HTTPS in GitHub Pages settings In your repo: Settings → Pages. After the CNAME file is pushed, GitHub auto-detects the custom domain Wait 1-3 minutes for the DNS check to pass (✓ next to the domain) Check “Enforce HTTPS” — GitHub provisions a Let’s Encrypt certificate (1-15 minutes) 4. Verify curl -I https://charts.example.com/index.yaml # HTTP/2 200 # content-type: text/yaml ArtifactHub Registration With the URL working, register on artifacthub.io. Step 1: Create the metadata file Add artifacthub-repo.yml to your repo (you can leave the ID blank temporarily): # artifacthub-repo.yml repositoryID: \"\" owners: - name: &lt;your-github-handle&gt; email: &lt;your-email&gt; This file claims ownership when ArtifactHub fetches it. It must be served at the same URL as index.yaml — meaning the gh-pages branch root, not main. chart-releaser doesn’t copy it automatically, so add it manually once: git switch gh-pages git checkout main -- artifacthub-repo.yml git add artifacthub-repo.yml git commit -m \"chore: add ArtifactHub repository metadata\" git push origin gh-pages git switch main chart-releaser doesn’t delete files on gh-pages, so this stays in place forever — no automation needed. Step 2: Register the repository artifacthub.io → Sign in (GitHub OAuth, free) → Control Panel → Add repository: Field Value Notes Kind Helm charts OCI is a separate kind Name &lt;your-handle&gt; This becomes the helm repo add alias Display name &lt;Your Handle&gt; Helm Charts Shown in catalog URL https://charts.example.com Your custom domain Disabled OFF Keep visible in catalog Security scanner disabled OFF Trivy auto-scans referenced container images ArtifactHub assigns a repositoryID (UUID). Copy it back into artifacthub-repo.yml, commit on main and gh-pages, push. Step 3: Wait ArtifactHub auto-syncs every ~30 minutes. After the first sync: Your charts appear in the catalog A “Verified Publisher” badge shows up (if repositoryID matches) The values.schema.json powers an interactive form on each chart page Risk: What if My Domain Expires? Inevitable question. Honest answer: Resource Impact if charts.example.com dies helm repo add ... (new install) ❌ DNS failure helm repo update ❌ Failure Already-installed releases ✅ Helm caches the .tgz locally ArtifactHub catalog entry ⚠️ Marked unreachable, eventually dropped OCI install (oci://ghcr.io/...) ✅ Unaffected — GitHub-owned domain This is exactly why we publish to both. The OCI distribution on GHCR is the safety net. If the custom domain ever goes down, users can switch to: helm install &lt;release&gt; oci://ghcr.io/&lt;user&gt;/charts/&lt;chart-name&gt; --version &lt;ver&gt; And nothing else needs to change. To make this concrete in your README, list both methods (with OCI prominently as a backup option), and turn on auto-renewal for your domain at the registrar — most expirations are forgotten cards, not deliberate non-renewals. Local Tooling — A Multi-Chart Aware Makefile A Makefile is small enough to be worth it even for a single chart, and pays off as charts multiply. The pattern uses CHART=&lt;name&gt; to scope to one chart, defaulting to all charts under charts/: Useful targets Target Purpose make help Auto-generated help (kubebuilder-style awk parser) make charts List all charts and current versions make lint [CHART=...] helm lint make ct-lint chart-testing lint (matches CI) make template [CHART=...] helm template smoke render make validate [CHART=...] kubeconform against k8s + CRD schemas make ci Run all of the above in one go make package [CHART=...] helm package into .cr-release-packages/ make version CHART=&lt;name&gt; Print current version make bump CHART=&lt;name&gt; LEVEL=&lt;patch/minor/major&gt; Bump version in Chart.yaml, print next steps make scaffold CHART=&lt;new&gt; FROM=&lt;existing&gt; Copy an existing chart as starting point bump implementation The release flow becomes: make bump CHART=nginx-gateway-cr LEVEL=patch # edit Chart.yaml's artifacthub.io/changes annotation git commit -am \"feat(nginx-gateway-cr): describe change\" git push # release.yml auto-triggers Governance Files For a public chart repo, four small additions raise the bar significantly: CONTRIBUTING.md Documents the PR process, version bump rule, local verification commands, and references the Makefile. Without this, well-intentioned contributors don’t know they need to bump the chart version. SECURITY.md Provides a private channel for vulnerability reports (GitHub Security Advisories + email fallback) and sets response time expectations. For an infrastructure chart that could affect production traffic, this matters more than for a typical OSS library. .github/PULL_REQUEST_TEMPLATE.md Auto-populates every PR with a chart-aware checklist: - [ ] Bumped `version` in `Chart.yaml` per SemVer - [ ] Added an entry under `artifacthub.io/changes` in `Chart.yaml` - [ ] Updated `values.schema.json` if `values.yaml` shape changed - [ ] Updated the chart's `README.md` if values or behavior changed - [ ] Ran `helm lint` and `helm template` locally .github/ISSUE_TEMPLATE/* YAML-based form templates that ask for chart name, chart version, helm version, k8s version, values used, expected vs actual behavior. Without this, debugging starts with five back-and-forth comments. A config.yml adds a “Security vulnerability” link pointing to SECURITY.md and disables blank issues so users always pick a template. Lessons Learned Things I wish someone had told me before I started: chart-releaser-action does not bootstrap gh-pages. Create the orphan branch manually before your first release, or you’ll spend ten minutes debugging a misleading error. ArtifactHub does not follow HTTP 301 redirects. If your &lt;user&gt;.github.io profile site has a custom domain, you cannot register a project repo without using a dedicated subdomain. artifacthub-repo.yml lives on gh-pages, not main. It must be served at the same URL as index.yaml for ownership verification. chart-releaser-action doesn’t delete files on gh-pages. This means files you add manually (CNAME, artifacthub-repo.yml) stay in place forever — no automation needed. Chart.yaml version bump is the release trigger, not git tags. Conventional v1.0.0-style tagging doesn’t apply; chart-releaser creates &lt;chart&gt;-&lt;version&gt; tags automatically. Chart .tgz files are hosted as GitHub Release attachments, not on gh-pages directly. The index.yaml on gh-pages references those download URLs. This is chart-releaser-action’s standard behavior. OCI distribution is your insurance policy for the day your custom domain expires. The setup cost is a few lines of bash; the recovery value is incalculable. values.schema.json is the highest-ROI single addition to a chart. It catches user mistakes early, generates an ArtifactHub form, and documents the schema in a machine-readable way — all from one file. Per-chart artifacthub.io/changes annotation in Chart.yaml powers the “What’s new” tab on ArtifactHub. Far better UX than expecting users to read commit messages. Add dependabot-auto-merge.yml from day one. Otherwise dependency PRs pile up and you stop reading them, which defeats dependabot’s purpose. Conclusion Setting up a public Helm chart repository is mostly plumbing — the hard part isn’t writing the chart, it’s connecting GitHub Actions, GitHub Pages, GHCR, custom DNS, and ArtifactHub into a pipeline that just works. None of these systems individually is complex; the friction is at the seams. The patterns in this post are battle-tested and documented for future me as much as for anyone reading. If you’re publishing a chart and want a working blueprint, start with this repository structure, the two main workflows, and the bootstrap gotchas — the rest scales naturally as your chart collection grows. If you want to see the working result, the helm-charts repository on GitHub ships exactly what’s described here. Reference Helm chart-releaser-action chart-testing kubeconform datreeio CRDs catalog ArtifactHub Helm repository docs Helm OCI registries Gateway API NGINX Gateway Fabric",
+            "wordCount": 3846,
+            "inLanguage": "en",
+            "datePublished": "2026-12-08T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Kubernetes",
+            "keywords": ["kubernetes","helm","helm-chart","artifacthub","chart-releaser","github-pages","oci","ghcr","github-actions","devops"]
+        }
+        </script>
+    </body>
+</html>
