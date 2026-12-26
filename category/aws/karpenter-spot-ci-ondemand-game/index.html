@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    
+
+    <title>CI on Spot, Game Servers on On-Demand: How I Split Karpenter NodePools | somaz</title>
+    <meta name="description" content="Why one EKS cluster runs CI build pods on Spot and game services on On-Demand: two questions, whether a workload survives an interruption and what it loses. ...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="karpenter, spot, on-demand, nodepool, poddisruptionbudget, disruption-budget, consolidation, gitlab-runner, eks, kubernetes, aws, devops">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="CI on Spot, Game Servers on On-Demand: How I Split Karpenter NodePools | somaz">
+    <meta name="twitter:description" content="Why one EKS cluster runs CI build pods on Spot and game services on On-Demand: two questions, whether a workload survives an interruption and what it loses. ...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795057451/karpenter-spot-ci-ondemand-game-neon_erjvvv.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/aws/karpenter-spot-ci-ondemand-game/">
+    <meta property="og:title" content="CI on Spot, Game Servers on On-Demand: How I Split Karpenter NodePools | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795057451/karpenter-spot-ci-ondemand-game-neon_erjvvv.png">
+    <meta property="og:description" content="Why one EKS cluster runs CI build pods on Spot and game services on On-Demand: two questions, whether a workload survives an interruption and what it loses. ...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-14T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/aws/karpenter-spot-ci-ondemand-game/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-14T00:00:00+00:00">
+                            
+
+
+December 14, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>18 min to read</span>
+                </p>
+                <h1 class="post-title">CI on Spot, Game Servers on On-Demand: How I Split Karpenter NodePools</h1>
+                <p class="post-subtitle">Can the workload survive an interruption, and what does it lose when it is interrupted? The two questions behind a Spot CI build pool and an On-Demand game service pool on EKS, and what each choice still asks for.</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1795057451/karpenter-spot-ci-ondemand-game-neon_erjvvv.png" alt="CI on Spot, Game Servers on On-Demand: How I Split Karpenter NodePools" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<blockquote>
+  <p>Spot instances cost far less than On-Demand, which makes them the first option that comes to mind when the goal is cutting cost. Yet even inside a single EKS cluster, some workloads can go on Spot and some should not. While building a production EKS environment from scratch for a new game, I split the Karpenter NodePools by workload: the CI build Pods that GitLab Runner launches went on Spot, and the game services went on On-Demand. <br /><br />This post sets out the two criteria behind that decision: whether a workload can survive an interruption, and what it loses when it is interrupted. It then turns to what each choice still costs. For the CI build pool, which got Spot, that means what to have in place for reclaims; for the game service pool, which got On-Demand, it means what I did separately to keep it from sliding into waste. Installing Karpenter, the Terraform setup and the meaning of each NodePool field are out of scope.</p>
+</blockquote>
+
+<p><br /></p>
+
+<h2 id="the-two-questions-that-split-the-pools">The two questions that split the pools</h2>
+
+<p>Every node pool runs on ARM (Graviton). With the architecture the same everywhere, the one decision left was the purchase option: whether <code class="language-plaintext highlighter-rouge">karpenter.sh/capacity-type</code> should be <code class="language-plaintext highlighter-rouge">spot</code> or <code class="language-plaintext highlighter-rouge">on-demand</code>. I settled it per workload by answering two questions.</p>
+
+<p><br /></p>
+
+<h3 id="can-it-survive-an-interruption">Can it survive an interruption?</h3>
+
+<p>When a node suddenly disappears, does rerunning its work from the start give the same result? Builds and tests are idempotent: if one fails, you run it again. A game service, on the other hand, survives its Pods moving to another node, but if room for them does not open up in time, the requests that arrive in the meantime have nowhere to go.</p>
+
+<p><br /></p>
+
+<h3 id="what-does-it-lose-when-it-is-interrupted">What does it lose when it is interrupted?</h3>
+
+<p>Surviving an interruption is not the same as losing nothing. An interrupted build costs pipeline time: a developer waits a few more minutes, reruns the job, and that is the end of it. An interrupted game service cuts off play in progress and degrades the player experience. Early in a launch, that is a loss no amount of savings on infrastructure prices can make up for.</p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  flowchart LR
+      CI["CI build"] --&gt; CI1["Survives an interruption?<br />Yes: rerun the job"]
+      CI1 --&gt; CI2["What is lost?<br />Pipeline time"]
+      CI2 --&gt; SPOT["capacity-type: spot"]
+      GAME["Game service"] --&gt; G1["Survives an interruption?<br />Pods can move, but not a gap<br />with no replacement node"]
+      G1 --&gt; G2["What is lost?<br />Play in progress,<br />player experience"]
+      G2 --&gt; OD["capacity-type: on-demand"]
+  </div>
+</div>
+
+<div class="diagram-caption">
+  <p>The two questions, answered for each workload</p>
+</div>
+
+<p><br /></p>
+
+<div class="quote-box">
+  <p>With both answers on the table, the split is clear. CI, which can simply be rerun and loses only time, goes on Spot. The game services, which carry sessions in progress, go on On-Demand.</p>
+</div>
+
+<p><br /></p>
+
+<h2 id="the-ci-build-pool-spot-spread-across-several-families">The CI build pool: Spot spread across several families</h2>
+
+<p><br /></p>
+
+<h3 id="build-jobs-that-can-be-rerun-after-a-reclaim">Build jobs that can be rerun after a reclaim</h3>
+
+<p>GitLab Runner’s Kubernetes executor launches one Pod per job, and the Pod goes away when the job ends. Nothing stays on the node for long, so if a Spot reclaim fails a job, you rerun that job. For the build pool I therefore accepted the risk of interruption and pushed cost as low as it would go.</p>
+
+<p><br /></p>
+
+<h3 id="why-the-pool-is-not-narrowed-to-one-instance-family">Why the pool is not narrowed to one instance family</h3>
+
+<p>What actually had to be prevented on Spot was less an individual build failing than build Pods sitting in Pending because Spot capacity for a particular instance shape had run out. Narrow the candidates to a single instance family, and the whole pipeline stops the moment that capacity pool dries up. I left several Graviton instance families open as candidates, so that when one pool runs dry, nodes can still come from another.</p>
+
+<p>That is also why this pool was built with Karpenter rather than Cluster Autoscaler: one NodePool can declare several instance families as candidates, whereas Cluster Autoscaler cannot put families with different memory per vCPU, such as c, m and r, into one node group, since the instance types inside one node group must have the same vCPU count and memory.</p>
+
+<p>Cut down to the lines that carry the decision, the pool looks like this. The declaration dates from after the move to EKS Auto Mode, so the instance label uses the <code class="language-plaintext highlighter-rouge">eks.amazonaws.com/</code> prefix. On self-managed Karpenter, the label with the same meaning is <code class="language-plaintext highlighter-rouge">karpenter.k8s.aws/instance-category</code>.</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># build NodePool (excerpt)</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">template</span><span class="pi">:</span>
+    <span class="na">spec</span><span class="pi">:</span>
+      <span class="na">requirements</span><span class="pi">:</span>
+        <span class="pi">-</span> <span class="na">key</span><span class="pi">:</span> <span class="s">karpenter.sh/capacity-type</span>
+          <span class="na">operator</span><span class="pi">:</span> <span class="s">In</span>
+          <span class="na">values</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">spot"</span><span class="pi">]</span>
+        <span class="pi">-</span> <span class="na">key</span><span class="pi">:</span> <span class="s">eks.amazonaws.com/instance-category</span>
+          <span class="na">operator</span><span class="pi">:</span> <span class="s">In</span>
+          <span class="na">values</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">c"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">m"</span><span class="pi">,</span> <span class="s2">"</span><span class="s">r"</span><span class="pi">]</span>
+        <span class="pi">-</span> <span class="na">key</span><span class="pi">:</span> <span class="s">kubernetes.io/arch</span>
+          <span class="na">operator</span><span class="pi">:</span> <span class="s">In</span>
+          <span class="na">values</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">arm64"</span><span class="pi">]</span>
+  <span class="na">disruption</span><span class="pi">:</span>
+    <span class="na">consolidationPolicy</span><span class="pi">:</span> <span class="s">WhenEmpty</span>
+</code></pre></div></div>
+
+<p>The <code class="language-plaintext highlighter-rouge">r</code> family is there to widen the candidate pool, not because builds use a lot of memory. <code class="language-plaintext highlighter-rouge">consolidationPolicy</code> is <code class="language-plaintext highlighter-rouge">WhenEmpty</code> so that Karpenter does not empty a node with a build running on it for the sake of cost optimization. A container build holds a node for minutes at a time, and Karpenter decides whether to reshuffle by simulating scheduling on Pod requests rather than actual usage, so with utilization-based consolidation turned on, running builds get evicted again and again. Spot reclaims already cost some builds; there is no reason to add voluntary disruption on top.</p>
+
+<p><br /></p>
+
+<h2 id="preparing-the-ci-build-pool-for-spot-reclaims">Preparing the CI build pool for Spot reclaims</h2>
+
+<p>Choosing Spot is not the end of it. A reclaim can arrive at any moment, and no Karpenter setting can stop it.</p>
+
+<p><br /></p>
+
+<h3 id="a-two-minute-notice-that-cannot-be-extended">A two-minute notice that cannot be extended</h3>
+
+<p>EC2 sends an interruption notice (<code class="language-plaintext highlighter-rouge">EC2 Spot Instance Interruption Warning</code>) two minutes before it reclaims a Spot instance. As soon as Karpenter receives it, it taints the node so that no new Pods land there, drains the existing Pods while launching a replacement node in parallel, and then terminates the node. Self-managed Karpenter needs an SQS interruption queue wired up to receive the notice; EKS Auto Mode receives it with no extra setup.</p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  sequenceDiagram
+      participant EC2 as EC2
+      participant K as Karpenter
+      participant N as Spot node
+      EC2-&gt;&gt;K: Interruption warning, two minutes before the reclaim
+      K-&gt;&gt;N: Taint the node so no new Pods land
+      par Drain
+          K-&gt;&gt;N: Evict the existing Pods
+      and Replace
+          K-&gt;&gt;EC2: Launch a replacement node
+      end
+      K-&gt;&gt;N: Terminate the node
+  </div>
+</div>
+
+<div class="diagram-caption">
+  <p>What Karpenter does with a Spot interruption notice</p>
+</div>
+
+<p><br /></p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>The two minutes are set by AWS.</strong>
+  <ul>
+    <li>However long a Pod's <code>terminationGracePeriodSeconds</code> is, the instance is gone two minutes later.</li>
+    <li>Per the AWS documentation, the notice itself is delivered on a best-effort basis. Do not assume the full two minutes will arrive: design on the assumption that any work that cannot finish within two minutes is cut off partway.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h3 id="what-whenempty-and-do-not-disrupt-cannot-stop">What WhenEmpty and do-not-disrupt cannot stop</h3>
+
+<p>The usual ways to protect builds are to set the pool’s <code class="language-plaintext highlighter-rouge">consolidationPolicy</code> to <code class="language-plaintext highlighter-rouge">WhenEmpty</code>, or to annotate build Pods with <code class="language-plaintext highlighter-rouge">karpenter.sh/do-not-disrupt: "true"</code>. Both apply only to the voluntary disruptions Karpenter initiates (consolidation and drift replacement), and of those, <code class="language-plaintext highlighter-rouge">WhenEmpty</code> covers only consolidation.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th>Disruption</th>
+      <th>Initiated by</th>
+      <th>WhenEmpty</th>
+      <th>do-not-disrupt</th>
+    </tr>
+    <tr>
+      <td>Consolidation</td>
+      <td>Karpenter</td>
+      <td>Empty nodes only</td>
+      <td>Blocks it</td>
+    </tr>
+    <tr>
+      <td>Drift replacement</td>
+      <td>Karpenter</td>
+      <td>Not applicable</td>
+      <td>Blocks it, conditionally</td>
+    </tr>
+    <tr>
+      <td>Expiry (<code>expireAfter</code>)</td>
+      <td>Karpenter (forced)</td>
+      <td>Does not stop it</td>
+      <td>Does not stop it</td>
+    </tr>
+    <tr>
+      <td>Spot reclaim</td>
+      <td>AWS</td>
+      <td>Does not stop it</td>
+      <td>Does not stop it</td>
+    </tr>
+    <tr>
+      <td>Node auto repair</td>
+      <td>Karpenter</td>
+      <td>Does not stop it</td>
+      <td>Does not stop it</td>
+    </tr>
+    <tr>
+      <td>Manual deletion</td>
+      <td>Operator</td>
+      <td>Does not stop it</td>
+      <td>Does not stop it</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The two differ in scope. <code class="language-plaintext highlighter-rouge">WhenEmpty</code> on the pool keeps the setup simple, but a single long-running build can hold an entire node and drag down its utilization. <code class="language-plaintext highlighter-rouge">do-not-disrupt</code> on a build Pod keeps the node out of consolidation only while that Pod runs. Whichever you pick, the bottom four disruptions in the table still happen. A Spot reclaim in particular is started by AWS, so no Karpenter setting reaches it.</p>
+
+<p><br /></p>
+
+<h3 id="losing-less-work-to-reclaims">Losing less work to reclaims</h3>
+
+<p>Since a reclaim cannot be prevented, all that is left is to limit how much it takes with it.</p>
+
+<p><br /></p>
+
+<div class="info-box info-box-default-not-check">
+  <strong>Three ways to lose less to a reclaim</strong>
+  <ul>
+    <li><strong>Keep the cache off the node.</strong> Kubernetes executor job Pods start fresh every time, and a Spot node can vanish at any moment. A dependency cache on the node's local disk disappears with the first reclaim, so keep it in storage outside the node, such as GitLab Runner's distributed cache (<code>[runners.cache]</code> with <code>s3</code>, <code>gcs</code> or <code>azure</code>).</li>
+    <li><strong>Split the pipeline into stages.</strong> Bundle build, test and image push into one long job, and a reclaim during the last step reruns everything from the start. With the work split into separate jobs, only the failed job runs again.</li>
+    <li><strong>Turn on automatic retries.</strong> GitLab CI's <code>retry</code> keyword reruns a failed job automatically up to two times, and <code>retry:when</code> narrows which failure reasons trigger a retry. The safer order is to check in your own environment's job logs which reason a reclaim-killed job is recorded under, and only then set <code>when</code>.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h3 id="sizing-the-pdb-to-the-two-minute-ceiling">Sizing the PDB to the two-minute ceiling</h3>
+
+<p>A PodDisruptionBudget limits how many Pods evictions through the Eviction API can take down at once. In an ordinary drain, the PDB rejects evictions beyond its allowance and the drain waits. In a Spot reclaim, though, there are only two minutes to wait. With a PDB that is too strict, Pods cannot shut down cleanly within those two minutes and are forcibly removed along with the instance.</p>
+
+<p>For workloads on the Spot pool, put the two-minute ceiling first, and set the termination grace period and the PDB to values that finish inside it. A workload that cannot finish inside it belongs on On-Demand from the start.</p>
+
+<p><br /></p>
+
+<h2 id="the-game-service-pool-pinned-to-on-demand">The game service pool: pinned to On-Demand</h2>
+
+<p><br /></p>
+
+<h3 id="workloads-that-must-not-be-reclaimed-mid-session">Workloads that must not be reclaimed mid-session</h3>
+
+<p>The game service pool runs the production services that take live sessions. The production and QA environments’ values files use the same node selector, so the two environments share one NodePool. Neither can have its node reclaimed partway through, so this pool is pinned to <code class="language-plaintext highlighter-rouge">on-demand</code>.</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># game NodePool (excerpt)</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">template</span><span class="pi">:</span>
+    <span class="na">spec</span><span class="pi">:</span>
+      <span class="na">requirements</span><span class="pi">:</span>
+        <span class="pi">-</span> <span class="na">key</span><span class="pi">:</span> <span class="s">karpenter.sh/capacity-type</span>
+          <span class="na">operator</span><span class="pi">:</span> <span class="s">In</span>
+          <span class="na">values</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">on-demand"</span><span class="pi">]</span>
+        <span class="pi">-</span> <span class="na">key</span><span class="pi">:</span> <span class="s">kubernetes.io/arch</span>
+          <span class="na">operator</span><span class="pi">:</span> <span class="s">In</span>
+          <span class="na">values</span><span class="pi">:</span> <span class="pi">[</span><span class="s2">"</span><span class="s">arm64"</span><span class="pi">]</span>
+</code></pre></div></div>
+
+<p><br /></p>
+
+<h3 id="why-not-spot-even-though-it-is-stateless">Why not Spot, even though it is stateless</h3>
+
+<p>The game services are stateless HTTP services with no WebSocket, and their state lives separately in JWT and Redis. Technically, they could take the reclaim notice, pull the target out of the load balancer and bring the Pod up on another node.</p>
+
+<p>The problem is reclaims that arrive all at once. If Spot capacity for a particular instance family suddenly runs dry across the availability zones, replacement nodes may not come up in time even with two minutes of warning, leaving a gap in which Pods sit in Pending. Early in the launch and during the QA phase, I judged that even this much uncertainty was more than I could carry.</p>
+
+<p><br /></p>
+
+<div class="quote-box">
+  <p>Rather than defend against complex failure scenarios one at a time, I removed the variable through the purchase option.</p>
+</div>
+
+<p><br /></p>
+
+<p>The table above also shows why <code class="language-plaintext highlighter-rouge">do-not-disrupt</code> cannot stand in for On-Demand. The annotation does not stop Spot reclaims, so for a workload that has to avoid them, the only measure that actually works is buying the capacity On-Demand.</p>
+
+<p><br /></p>
+
+<h2 id="keeping-waste-down-in-the-game-service-pool">Keeping waste down in the game service pool</h2>
+
+<p>On-Demand comes with no price discount. That did not mean pinning the nodes and leaving the waste alone: since the price could not come down, I trimmed the slack on the usage side.</p>
+
+<p><br /></p>
+
+<h3 id="leaving-do-not-disrupt-off">Leaving do-not-disrupt off</h3>
+
+<p>The game services are stateless, so Pods moving between nodes is safe in itself. I therefore left <code class="language-plaintext highlighter-rouge">do-not-disrupt</code> off the game service Pods, so that Karpenter’s consolidation can clean up empty nodes and drift replacement can swap nodes out. Use <code class="language-plaintext highlighter-rouge">do-not-disrupt</code> liberally and the nodes those Pods run on stay out of consolidation for good. On self-managed Karpenter, in a pool without a <code class="language-plaintext highlighter-rouge">terminationGracePeriod</code>, drift replacement is blocked too, so when the AMI is updated those nodes alone stay on the old image. EKS Auto Mode sets every NodeClaim’s <code class="language-plaintext highlighter-rouge">terminationGracePeriod</code> to 24 hours by default, so there drift replacement is delayed rather than blocked. <code class="language-plaintext highlighter-rouge">consolidationPolicy</code> was widened to utilization-based consolidation for a while and is now back on <code class="language-plaintext highlighter-rouge">WhenEmpty</code>, which cleans up only empty nodes; how that happened is covered below.</p>
+
+<p><br /></p>
+
+<h3 id="pdb-and-disruption-budget-emptying-one-node-at-a-time">PDB and disruption budget: emptying one node at a time</h3>
+
+<p>Even with consolidation limited to empty nodes, paths that evict Pods remain: drift replacement for a new AMI, and <code class="language-plaintext highlighter-rouge">expireAfter</code> expiry. Instead of stopping disruption itself, I bounded its rate and scope, with one control on the Pod side and one on the node side.</p>
+
+<ul>
+  <li><strong>PodDisruptionBudget</strong>: turned on in the game service values file with <code class="language-plaintext highlighter-rouge">minAvailable: 1</code>. Emptying a node goes through the Eviction API, so any eviction that would take the available Pods below one is rejected.</li>
+  <li><strong>NodePool disruption budget</strong>: the cap on how many nodes Karpenter may voluntarily disrupt at once. Left unset, it defaults to 10% of nodes; in this pool of only a few nodes I wrote it as a count, <code class="language-plaintext highlighter-rouge">nodes: "1"</code>, to make the intent explicit.</li>
+</ul>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c1"># PodDisruptionBudget (simplified)</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">minAvailable</span><span class="pi">:</span> <span class="m">1</span>
+<span class="nn">---</span>
+<span class="c1"># game NodePool (excerpt)</span>
+<span class="na">spec</span><span class="pi">:</span>
+  <span class="na">disruption</span><span class="pi">:</span>
+    <span class="na">consolidationPolicy</span><span class="pi">:</span> <span class="s">WhenEmpty</span>
+    <span class="na">budgets</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="na">nodes</span><span class="pi">:</span> <span class="s2">"</span><span class="s">1"</span>
+</code></pre></div></div>
+
+<p>For a node to leave through consolidation or drift replacement, it has to clear both. The budget is the node-side upper bound on how many nodes can be touched right now, and the PDB is the Pod-side lower bound on how many Pods must remain. As a result, nodes are emptied one at a time.</p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  flowchart LR
+      V["Consolidation or<br />drift replacement"] --&gt; B{"Disruption budget<br />nodes: 1<br />node-side upper bound"}
+      X["Expiry<br />expireAfter"] --&gt;|"budget does not apply"| P
+      B --&gt; P{"PDB<br />minAvailable: 1<br />Pod-side lower bound"}
+      P --&gt; D["Node emptied"]
+  </div>
+</div>
+
+<div class="diagram-caption">
+  <p>The checks a node passes before Karpenter empties it in the game service pool</p>
+</div>
+
+<p><br /></p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>Controls on the rate of change, not guarantees of availability</strong>
+  <ul>
+    <li>The budget applies only to voluntary disruption (consolidation and drift replacement), not to expiry.</li>
+    <li>The PDB is honored through the Eviction API in every drain Karpenter runs to empty a node, but it cannot hold out once the <code>terminationGracePeriod</code> passes or the Spot reclaim time arrives.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<p>Compared with the build pool, the PDB plays the opposite role. On the Spot pool, a tight PDB runs into the two-minute ceiling and ends in forced termination; on the On-Demand pool there is no reclaim deadline, so the drain can afford to wait for the PDB.</p>
+
+<p><br /></p>
+
+<h3 id="matching-requests-to-measured-usage">Matching requests to measured usage</h3>
+
+<p>For a while, allowing consolidation did not actually reduce the node count. The cause was requests. One service had a memory request of 2GiB, while its measured usage was 101MiB. The scheduler and Karpenter both compute node space from requests rather than actual usage, so memory the service barely touched still counted as occupying the node. Node occupancy split to 92% on one node and 35% on another, and because the policy at the time was <code class="language-plaintext highlighter-rouge">WhenEmpty</code>, which cleans up only empty nodes, a node with even one Pod left on it was never cleaned up.</p>
+
+<p>Lowering the memory request to 512MiB and widening the policy to utilization-based consolidation (<code class="language-plaintext highlighter-rouge">WhenEmptyOrUnderutilized</code>) evened out node occupancy and got consolidation working again. More Pods now fit on each node as well. Of everything done on the On-Demand pool, this brought the biggest gain in cost efficiency.</p>
+
+<p>Later, though, a spread constraint across nodes was added to another service, and Karpenter’s placement decisions stopped matching the actual scheduling results: a node was deleted and relaunched about every 7 minutes 30 seconds, 16 times in a row. Rather than keep evicting Pods in service, I chose to leave underutilized nodes in place and went back to <code class="language-plaintext highlighter-rouge">WhenEmpty</code>. At soft-launch scale, with no scale-out yet, I judged that cost to be small. The gain from matching requests to measured usage, more Pods on each node, stays after the revert. How that relaunch loop came about is covered in <a href="/category/aws/eks-auto-mode-migration/">Migrating to EKS Auto Mode</a>.</p>
+
+<p><br /></p>
+
+<h2 id="comparing-the-two-pools">Comparing the two pools</h2>
+
+<p><br /></p>
+
+<div class="table-comparison-container">
+  <table class="table-comparison">
+    <thead>
+      <tr>
+        <th>Item</th>
+        <th>CI build pool</th>
+        <th>Game service pool</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Survives an interruption?</td>
+        <td>Rerun the job</td>
+        <td>Survives Pods moving, not a gap with no replacement node</td>
+      </tr>
+      <tr>
+        <td>Loses when interrupted</td>
+        <td>Pipeline time</td>
+        <td>Play in progress and the player experience</td>
+      </tr>
+      <tr>
+        <td>capacity-type</td>
+        <td><code>spot</code></td>
+        <td><code>on-demand</code></td>
+      </tr>
+      <tr>
+        <td>Instance candidates</td>
+        <td>Several ARM families, kept wide</td>
+        <td>ARM</td>
+      </tr>
+      <tr>
+        <td>consolidationPolicy</td>
+        <td><code>WhenEmpty</code> (protects running builds)</td>
+        <td><code>WhenEmpty</code> (since the relaunch loop)</td>
+      </tr>
+      <tr>
+        <td>do-not-disrupt</td>
+        <td>Not needed; even if used, it does not stop reclaims</td>
+        <td>Not used (keeps consolidation and drift working)</td>
+      </tr>
+      <tr>
+        <td>PDB</td>
+        <td>Values that let evictions finish within two minutes</td>
+        <td><code>minAvailable: 1</code></td>
+      </tr>
+      <tr>
+        <td>What the choice still costs</td>
+        <td>Cache off the node, per-stage retries</td>
+        <td>Requests matched to measured usage to cut waste</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p><br /></p>
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>Spot and On-Demand are not chosen from a price table. They are chosen by whether a workload survives an interruption and what it loses when interrupted. CI builds, which can simply be rerun and lose only time, are spread wide across Spot in several ARM families; the game services, which carry sessions in progress, are pinned to On-Demand.</p>
+
+<p>Neither side is finished once the choice is made. A Spot reclaim comes with a two-minute notice, and <code class="language-plaintext highlighter-rouge">WhenEmpty</code> and <code class="language-plaintext highlighter-rouge">do-not-disrupt</code> act only on Karpenter’s voluntary disruption; neither stops a reclaim. So the build side shrinks what it loses with an off-node cache and per-stage retries, and its PDB has to be set to values that let evictions finish within two minutes. The On-Demand side leaves drift replacement and empty-node cleanup open by going without <code class="language-plaintext highlighter-rouge">do-not-disrupt</code>, but holds them to one node at a time with a PDB and a disruption budget, and matches requests to measured usage so that more Pods fit on each node.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+<ul>
+  <li><a href="https://karpenter.sh/docs/concepts/disruption/">Karpenter — Disruption</a></li>
+  <li><a href="https://karpenter.sh/docs/concepts/nodepools/">Karpenter — NodePools</a></li>
+  <li><a href="https://karpenter.sh/docs/concepts/scheduling/">Karpenter — Scheduling</a></li>
+  <li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html">Amazon EC2 — Spot Instance interruption notices</a></li>
+  <li><a href="https://docs.aws.amazon.com/eks/latest/userguide/create-node-pool.html">Amazon EKS — Create a Node Pool for EKS Auto Mode</a></li>
+  <li><a href="https://kubernetes.io/docs/concepts/workloads/pods/disruptions/">Kubernetes — Disruptions</a></li>
+  <li><a href="https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/cloudprovider/aws/README.md">Kubernetes Autoscaler — Cluster Autoscaler on AWS</a></li>
+  <li><a href="https://docs.gitlab.com/ci/yaml/">GitLab Docs — CI/CD YAML syntax reference</a></li>
+  <li><a href="https://docs.gitlab.com/runner/configuration/advanced-configuration/">GitLab Runner — Advanced configuration</a></li>
+  <li><a href="https://docs.gitlab.com/runner/executors/kubernetes/">GitLab Runner — Kubernetes executor</a></li>
+  <li><a href="/category/aws/eks-auto-mode-migration/">Migrating to EKS Auto Mode: Five Traps, Four of Them Silent</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/aws/aws-rds-iam-authentication/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1770710195/aws-iam-database-1_k3xqql.png" alt="AWS RDS IAM Authentication: Eliminate Database Passwords for Good">
+                                    
+                                    <h3>AWS RDS IAM Authentication: Eliminate Database Passwords for Good</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/kubernetes/k8s-headless-service/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767865324/kubernetes-headless-service-1_hoacxa.png" alt="Kubernetes Headless Services">
+                                    
+                                    <h3>Kubernetes Headless Services</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/aws/aws-loadbalancer/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767687728/aws-loadbalancer-1_nnn3at.png" alt="AWS Load Balancer Complete Comparison Guide">
+                                    
+                                    <h3>AWS Load Balancer Complete Comparison Guide</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="18">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/cicd/github-composite-action/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1776763713/github-compsite-action-1_u3yjra.png" alt="GitHub Composite Action: Design Patterns That Make Reusable Actions Actually Reusable">
+                
+            </div>
+            <h3 class="title">GitHub Composite Action: Design Patterns That Make Reusable Actions Actually Reusable</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;Why one EKS cluster runs CI build pods on Spot and game services on On-Demand: two questions, whether a workload survives an interruption and what it loses. Then what each choice still costs on both sides.&quot;%20https://somaz.blog/category/aws/karpenter-spot-ci-ondemand-game/%20via%20&#64;&hashtags=karpenter,spot,on-demand,nodepool,poddisruptionbudget,disruption-budget,consolidation,gitlab-runner,eks,kubernetes,aws,devops"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/aws/karpenter-spot-ci-ondemand-game/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/aws/karpenter-spot-ci-ondemand-game/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "CI on Spot, Game Servers on On-Demand: How I Split Karpenter NodePools",
+            "alternativeHeadline": "Can the workload survive an interruption, and what does it lose when it is interrupted? The two questions behind a Spot CI build pool and an On-Demand game service pool on EKS, and what each choice still asks for.",
+            "description": "Why one EKS cluster runs CI build pods on Spot and game services on On-Demand: two questions, whether a workload survives an interruption and what it loses. Then what each choice still costs on both sides.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1795057451/karpenter-spot-ci-ondemand-game-neon_erjvvv.png",
+            "url": "https://somaz.blog/category/aws/karpenter-spot-ci-ondemand-game/",
+            "mainEntityOfPage": "https://somaz.blog/category/aws/karpenter-spot-ci-ondemand-game/",
+            "articleBody": "Overview Spot instances cost far less than On-Demand, which makes them the first option that comes to mind when the goal is cutting cost. Yet even inside a single EKS cluster, some workloads can go on Spot and some should not. While building a production EKS environment from scratch for a new game, I split the Karpenter NodePools by workload: the CI build Pods that GitLab Runner launches went on Spot, and the game services went on On-Demand. This post sets out the two criteria behind that decision: whether a workload can survive an interruption, and what it loses when it is interrupted. It then turns to what each choice still costs. For the CI build pool, which got Spot, that means what to have in place for reclaims; for the game service pool, which got On-Demand, it means what I did separately to keep it from sliding into waste. Installing Karpenter, the Terraform setup and the meaning of each NodePool field are out of scope. The two questions that split the pools Every node pool runs on ARM (Graviton). With the architecture the same everywhere, the one decision left was the purchase option: whether karpenter.sh/capacity-type should be spot or on-demand. I settled it per workload by answering two questions. Can it survive an interruption? When a node suddenly disappears, does rerunning its work from the start give the same result? Builds and tests are idempotent: if one fails, you run it again. A game service, on the other hand, survives its Pods moving to another node, but if room for them does not open up in time, the requests that arrive in the meantime have nowhere to go. What does it lose when it is interrupted? Surviving an interruption is not the same as losing nothing. An interrupted build costs pipeline time: a developer waits a few more minutes, reruns the job, and that is the end of it. An interrupted game service cuts off play in progress and degrades the player experience. Early in a launch, that is a loss no amount of savings on infrastructure prices can make up for. flowchart LR CI[\"CI build\"] --&gt; CI1[\"Survives an interruption?Yes: rerun the job\"] CI1 --&gt; CI2[\"What is lost?Pipeline time\"] CI2 --&gt; SPOT[\"capacity-type: spot\"] GAME[\"Game service\"] --&gt; G1[\"Survives an interruption?Pods can move, but not a gapwith no replacement node\"] G1 --&gt; G2[\"What is lost?Play in progress,player experience\"] G2 --&gt; OD[\"capacity-type: on-demand\"] The two questions, answered for each workload With both answers on the table, the split is clear. CI, which can simply be rerun and loses only time, goes on Spot. The game services, which carry sessions in progress, go on On-Demand. The CI build pool: Spot spread across several families Build jobs that can be rerun after a reclaim GitLab Runner’s Kubernetes executor launches one Pod per job, and the Pod goes away when the job ends. Nothing stays on the node for long, so if a Spot reclaim fails a job, you rerun that job. For the build pool I therefore accepted the risk of interruption and pushed cost as low as it would go. Why the pool is not narrowed to one instance family What actually had to be prevented on Spot was less an individual build failing than build Pods sitting in Pending because Spot capacity for a particular instance shape had run out. Narrow the candidates to a single instance family, and the whole pipeline stops the moment that capacity pool dries up. I left several Graviton instance families open as candidates, so that when one pool runs dry, nodes can still come from another. That is also why this pool was built with Karpenter rather than Cluster Autoscaler: one NodePool can declare several instance families as candidates, whereas Cluster Autoscaler cannot put families with different memory per vCPU, such as c, m and r, into one node group, since the instance types inside one node group must have the same vCPU count and memory. Cut down to the lines that carry the decision, the pool looks like this. The declaration dates from after the move to EKS Auto Mode, so the instance label uses the eks.amazonaws.com/ prefix. On self-managed Karpenter, the label with the same meaning is karpenter.k8s.aws/instance-category. # build NodePool (excerpt) spec: template: spec: requirements: - key: karpenter.sh/capacity-type operator: In values: [\"spot\"] - key: eks.amazonaws.com/instance-category operator: In values: [\"c\", \"m\", \"r\"] - key: kubernetes.io/arch operator: In values: [\"arm64\"] disruption: consolidationPolicy: WhenEmpty The r family is there to widen the candidate pool, not because builds use a lot of memory. consolidationPolicy is WhenEmpty so that Karpenter does not empty a node with a build running on it for the sake of cost optimization. A container build holds a node for minutes at a time, and Karpenter decides whether to reshuffle by simulating scheduling on Pod requests rather than actual usage, so with utilization-based consolidation turned on, running builds get evicted again and again. Spot reclaims already cost some builds; there is no reason to add voluntary disruption on top. Preparing the CI build pool for Spot reclaims Choosing Spot is not the end of it. A reclaim can arrive at any moment, and no Karpenter setting can stop it. A two-minute notice that cannot be extended EC2 sends an interruption notice (EC2 Spot Instance Interruption Warning) two minutes before it reclaims a Spot instance. As soon as Karpenter receives it, it taints the node so that no new Pods land there, drains the existing Pods while launching a replacement node in parallel, and then terminates the node. Self-managed Karpenter needs an SQS interruption queue wired up to receive the notice; EKS Auto Mode receives it with no extra setup. sequenceDiagram participant EC2 as EC2 participant K as Karpenter participant N as Spot node EC2-&gt;&gt;K: Interruption warning, two minutes before the reclaim K-&gt;&gt;N: Taint the node so no new Pods land par Drain K-&gt;&gt;N: Evict the existing Pods and Replace K-&gt;&gt;EC2: Launch a replacement node end K-&gt;&gt;N: Terminate the node What Karpenter does with a Spot interruption notice The two minutes are set by AWS. However long a Pod's terminationGracePeriodSeconds is, the instance is gone two minutes later. Per the AWS documentation, the notice itself is delivered on a best-effort basis. Do not assume the full two minutes will arrive: design on the assumption that any work that cannot finish within two minutes is cut off partway. What WhenEmpty and do-not-disrupt cannot stop The usual ways to protect builds are to set the pool’s consolidationPolicy to WhenEmpty, or to annotate build Pods with karpenter.sh/do-not-disrupt: \"true\". Both apply only to the voluntary disruptions Karpenter initiates (consolidation and drift replacement), and of those, WhenEmpty covers only consolidation. Disruption Initiated by WhenEmpty do-not-disrupt Consolidation Karpenter Empty nodes only Blocks it Drift replacement Karpenter Not applicable Blocks it, conditionally Expiry (expireAfter) Karpenter (forced) Does not stop it Does not stop it Spot reclaim AWS Does not stop it Does not stop it Node auto repair Karpenter Does not stop it Does not stop it Manual deletion Operator Does not stop it Does not stop it The two differ in scope. WhenEmpty on the pool keeps the setup simple, but a single long-running build can hold an entire node and drag down its utilization. do-not-disrupt on a build Pod keeps the node out of consolidation only while that Pod runs. Whichever you pick, the bottom four disruptions in the table still happen. A Spot reclaim in particular is started by AWS, so no Karpenter setting reaches it. Losing less work to reclaims Since a reclaim cannot be prevented, all that is left is to limit how much it takes with it. Three ways to lose less to a reclaim Keep the cache off the node. Kubernetes executor job Pods start fresh every time, and a Spot node can vanish at any moment. A dependency cache on the node's local disk disappears with the first reclaim, so keep it in storage outside the node, such as GitLab Runner's distributed cache ([runners.cache] with s3, gcs or azure). Split the pipeline into stages. Bundle build, test and image push into one long job, and a reclaim during the last step reruns everything from the start. With the work split into separate jobs, only the failed job runs again. Turn on automatic retries. GitLab CI's retry keyword reruns a failed job automatically up to two times, and retry:when narrows which failure reasons trigger a retry. The safer order is to check in your own environment's job logs which reason a reclaim-killed job is recorded under, and only then set when. Sizing the PDB to the two-minute ceiling A PodDisruptionBudget limits how many Pods evictions through the Eviction API can take down at once. In an ordinary drain, the PDB rejects evictions beyond its allowance and the drain waits. In a Spot reclaim, though, there are only two minutes to wait. With a PDB that is too strict, Pods cannot shut down cleanly within those two minutes and are forcibly removed along with the instance. For workloads on the Spot pool, put the two-minute ceiling first, and set the termination grace period and the PDB to values that finish inside it. A workload that cannot finish inside it belongs on On-Demand from the start. The game service pool: pinned to On-Demand Workloads that must not be reclaimed mid-session The game service pool runs the production services that take live sessions. The production and QA environments’ values files use the same node selector, so the two environments share one NodePool. Neither can have its node reclaimed partway through, so this pool is pinned to on-demand. # game NodePool (excerpt) spec: template: spec: requirements: - key: karpenter.sh/capacity-type operator: In values: [\"on-demand\"] - key: kubernetes.io/arch operator: In values: [\"arm64\"] Why not Spot, even though it is stateless The game services are stateless HTTP services with no WebSocket, and their state lives separately in JWT and Redis. Technically, they could take the reclaim notice, pull the target out of the load balancer and bring the Pod up on another node. The problem is reclaims that arrive all at once. If Spot capacity for a particular instance family suddenly runs dry across the availability zones, replacement nodes may not come up in time even with two minutes of warning, leaving a gap in which Pods sit in Pending. Early in the launch and during the QA phase, I judged that even this much uncertainty was more than I could carry. Rather than defend against complex failure scenarios one at a time, I removed the variable through the purchase option. The table above also shows why do-not-disrupt cannot stand in for On-Demand. The annotation does not stop Spot reclaims, so for a workload that has to avoid them, the only measure that actually works is buying the capacity On-Demand. Keeping waste down in the game service pool On-Demand comes with no price discount. That did not mean pinning the nodes and leaving the waste alone: since the price could not come down, I trimmed the slack on the usage side. Leaving do-not-disrupt off The game services are stateless, so Pods moving between nodes is safe in itself. I therefore left do-not-disrupt off the game service Pods, so that Karpenter’s consolidation can clean up empty nodes and drift replacement can swap nodes out. Use do-not-disrupt liberally and the nodes those Pods run on stay out of consolidation for good. On self-managed Karpenter, in a pool without a terminationGracePeriod, drift replacement is blocked too, so when the AMI is updated those nodes alone stay on the old image. EKS Auto Mode sets every NodeClaim’s terminationGracePeriod to 24 hours by default, so there drift replacement is delayed rather than blocked. consolidationPolicy was widened to utilization-based consolidation for a while and is now back on WhenEmpty, which cleans up only empty nodes; how that happened is covered below. PDB and disruption budget: emptying one node at a time Even with consolidation limited to empty nodes, paths that evict Pods remain: drift replacement for a new AMI, and expireAfter expiry. Instead of stopping disruption itself, I bounded its rate and scope, with one control on the Pod side and one on the node side. PodDisruptionBudget: turned on in the game service values file with minAvailable: 1. Emptying a node goes through the Eviction API, so any eviction that would take the available Pods below one is rejected. NodePool disruption budget: the cap on how many nodes Karpenter may voluntarily disrupt at once. Left unset, it defaults to 10% of nodes; in this pool of only a few nodes I wrote it as a count, nodes: \"1\", to make the intent explicit. # PodDisruptionBudget (simplified) spec: minAvailable: 1 --- # game NodePool (excerpt) spec: disruption: consolidationPolicy: WhenEmpty budgets: - nodes: \"1\" For a node to leave through consolidation or drift replacement, it has to clear both. The budget is the node-side upper bound on how many nodes can be touched right now, and the PDB is the Pod-side lower bound on how many Pods must remain. As a result, nodes are emptied one at a time. flowchart LR V[\"Consolidation ordrift replacement\"] --&gt; B{\"Disruption budgetnodes: 1node-side upper bound\"} X[\"ExpiryexpireAfter\"] --&gt;|\"budget does not apply\"| P B --&gt; P{\"PDBminAvailable: 1Pod-side lower bound\"} P --&gt; D[\"Node emptied\"] The checks a node passes before Karpenter empties it in the game service pool Controls on the rate of change, not guarantees of availability The budget applies only to voluntary disruption (consolidation and drift replacement), not to expiry. The PDB is honored through the Eviction API in every drain Karpenter runs to empty a node, but it cannot hold out once the terminationGracePeriod passes or the Spot reclaim time arrives. Compared with the build pool, the PDB plays the opposite role. On the Spot pool, a tight PDB runs into the two-minute ceiling and ends in forced termination; on the On-Demand pool there is no reclaim deadline, so the drain can afford to wait for the PDB. Matching requests to measured usage For a while, allowing consolidation did not actually reduce the node count. The cause was requests. One service had a memory request of 2GiB, while its measured usage was 101MiB. The scheduler and Karpenter both compute node space from requests rather than actual usage, so memory the service barely touched still counted as occupying the node. Node occupancy split to 92% on one node and 35% on another, and because the policy at the time was WhenEmpty, which cleans up only empty nodes, a node with even one Pod left on it was never cleaned up. Lowering the memory request to 512MiB and widening the policy to utilization-based consolidation (WhenEmptyOrUnderutilized) evened out node occupancy and got consolidation working again. More Pods now fit on each node as well. Of everything done on the On-Demand pool, this brought the biggest gain in cost efficiency. Later, though, a spread constraint across nodes was added to another service, and Karpenter’s placement decisions stopped matching the actual scheduling results: a node was deleted and relaunched about every 7 minutes 30 seconds, 16 times in a row. Rather than keep evicting Pods in service, I chose to leave underutilized nodes in place and went back to WhenEmpty. At soft-launch scale, with no scale-out yet, I judged that cost to be small. The gain from matching requests to measured usage, more Pods on each node, stays after the revert. How that relaunch loop came about is covered in Migrating to EKS Auto Mode. Comparing the two pools Item CI build pool Game service pool Survives an interruption? Rerun the job Survives Pods moving, not a gap with no replacement node Loses when interrupted Pipeline time Play in progress and the player experience capacity-type spot on-demand Instance candidates Several ARM families, kept wide ARM consolidationPolicy WhenEmpty (protects running builds) WhenEmpty (since the relaunch loop) do-not-disrupt Not needed; even if used, it does not stop reclaims Not used (keeps consolidation and drift working) PDB Values that let evictions finish within two minutes minAvailable: 1 What the choice still costs Cache off the node, per-stage retries Requests matched to measured usage to cut waste Conclusion Spot and On-Demand are not chosen from a price table. They are chosen by whether a workload survives an interruption and what it loses when interrupted. CI builds, which can simply be rerun and lose only time, are spread wide across Spot in several ARM families; the game services, which carry sessions in progress, are pinned to On-Demand. Neither side is finished once the choice is made. A Spot reclaim comes with a two-minute notice, and WhenEmpty and do-not-disrupt act only on Karpenter’s voluntary disruption; neither stops a reclaim. So the build side shrinks what it loses with an off-node cache and per-stage retries, and its PDB has to be set to values that let evictions finish within two minutes. The On-Demand side leaves drift replacement and empty-node cleanup open by going without do-not-disrupt, but holds them to one node at a time with a PDB and a disruption budget, and matches requests to measured usage so that more Pods fit on each node. References Karpenter — Disruption Karpenter — NodePools Karpenter — Scheduling Amazon EC2 — Spot Instance interruption notices Amazon EKS — Create a Node Pool for EKS Auto Mode Kubernetes — Disruptions Kubernetes Autoscaler — Cluster Autoscaler on AWS GitLab Docs — CI/CD YAML syntax reference GitLab Runner — Advanced configuration GitLab Runner — Kubernetes executor Migrating to EKS Auto Mode: Five Traps, Four of Them Silent",
+            "wordCount": 3345,
+            "inLanguage": "en",
+            "datePublished": "2026-12-14T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Aws",
+            "keywords": ["karpenter","spot","on-demand","nodepool","poddisruptionbudget","disruption-budget","consolidation","gitlab-runner","eks","kubernetes","aws","devops"]
+        }
+        </script>
+    </body>
+</html>

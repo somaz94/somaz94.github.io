@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    
+
+    <title>One GPU Server, Several Jobs: Start Conditions and Memory Limits | somaz</title>
+    <meta name="description" content="My own RTX 3060 server runs AI song generation, hours-long RVC voice training and resident VMs. Serialize runs with an mkdir lock, start a run only when the ...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="systemd-run, cgroup-v2, memory-pressure, psi, gpu, linux, systemd, resource-management, swap, oom-killer, nvidia, system-administration">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="One GPU Server, Several Jobs: Start Conditions and Memory Limits | somaz">
+    <meta name="twitter:description" content="My own RTX 3060 server runs AI song generation, hours-long RVC voice training and resident VMs. Serialize runs with an mkdir lock, start a run only when the ...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795594154/linux-gpu-server-shared-jobs-sketch_riqk9p.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/linux/linux-gpu-server-shared-jobs/">
+    <meta property="og:title" content="One GPU Server, Several Jobs: Start Conditions and Memory Limits | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795594154/linux-gpu-server-shared-jobs-sketch_riqk9p.png">
+    <meta property="og:description" content="My own RTX 3060 server runs AI song generation, hours-long RVC voice training and resident VMs. Serialize runs with an mkdir lock, start a run only when the ...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-25T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/linux/linux-gpu-server-shared-jobs/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-25T00:00:00+00:00">
+                            
+
+
+December 25, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>35 min to read</span>
+                </p>
+                <h1 class="post-title">One GPU Server, Several Jobs: Start Conditions and Memory Limits</h1>
+                <p class="post-subtitle">Deciding when a run may start and who pays when it outgrows its estimate: an mkdir lock, swap-out and PSI checks, per-run memory peaks, and a MemoryMax scope that keeps the VMs out of swap</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1795594154/linux-gpu-server-shared-jobs-sketch_riqk9p.png" alt="One GPU Server, Several Jobs: Start Conditions and Memory Limits" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<p>My own GPU server, a single RTX 3060 with 12 GB, carries three jobs of very different kinds. Generating a song for a video with AI finishes in a few minutes, while training a voice model (RVC) holds the GPU for hours. And the server has always had VMs resident on it. There is one GPU, and the RAM is shared with the VMs, so starting runs blindly means they push each other’s memory out or drive the VMs into swap.</p>
+
+<p>This post is not about installation or usage. It works through two decisions: <strong>may this run start now</strong>, and <strong>who pays when a run that has started grows beyond its estimate</strong>. In order, it covers serializing runs with an <code class="language-plaintext highlighter-rouge">mkdir</code> lock and reclaiming a lock a dead run left behind, the values that go into the start conditions and the ones deliberately left out (swap usage and page cache), recording each run’s memory peak for the next decision, the systemd-run scope that confines a run, the rule for asking the user again during a long wait, and the cleanup script that removes only the files a run created.</p>
+
+<p>The concept of swap is covered in <a href="/category/linux/linux-swap-memory/">Linux Swap Memory Complete Guide</a>, and reading memory pressure on macOS in <a href="/category/development/macos-memory-pressure-chrome-memory-saver/">macOS Memory Pressure and Swap</a>. This post looks only at how a Linux server turns those values into a decision.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="1-three-jobs-sharing-one-server">1. Three Jobs Sharing One Server</h2>
+
+<h3 id="run-time-and-memory-per-job">Run Time and Memory per Job</h3>
+
+<p>These are the jobs that share the server.</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <tr>
+      <th>Job</th>
+      <th>One run</th>
+      <th>The memory concern</th>
+    </tr>
+    <tr>
+      <td>AI song generation (ACE-Step XL, HeartMuLa)</td>
+      <td>Usually 3-10 minutes</td>
+      <td>The anonymous memory peak differs widely by model</td>
+    </tr>
+    <tr>
+      <td>Voice model training and conversion (RVC, Applio)</td>
+      <td>Hours for training</td>
+      <td>Training holds the GPU and the server for a long time</td>
+    </tr>
+    <tr>
+      <td>The VMs that were already on the server</td>
+      <td>Resident</td>
+      <td>Only about 10 GB of headroom is usually left below the 80% line</td>
+    </tr>
+  </table>
+</div>
+
+<p>Song generation and voice training would have to share one 12 GB GPU, so they never run at the same time. The VMs hold most of the RAM at all times, so a new run that takes more RAM can push the VMs out to swap.</p>
+
+<h3 id="five-rules-for-running">Five Rules for Running</h3>
+
+<p>So I set these rules for the runs, in this order.</p>
+
+<div class="info-box info-box-default-not-check">
+  <strong>The run rules</strong>
+  <ol>
+    <li>Only one GPU job runs at a time.</li>
+    <li>Check the server's state before starting, and start only when this run has room.</li>
+    <li>Run each job in a box with a memory cap, so that when it overflows, the run dies instead of the VMs.</li>
+    <li>When a wait gets long, ask a person instead of waiting silently.</li>
+    <li>When finished, clean up only what that run created.</li>
+  </ol>
+</div>
+
+<p>Sections 2 through 7 below follow this order.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="2-blocking-concurrent-runs-with-an-mkdir-lock">2. Blocking Concurrent Runs with an mkdir Lock</h2>
+
+<h3 id="why-one-lock-directory-is-enough">Why One Lock Directory Is Enough</h3>
+
+<p>The lock between GPU jobs is a single directory, <code class="language-plaintext highlighter-rouge">~/.ace-step/.lock</code>. <code class="language-plaintext highlighter-rouge">mkdir</code> fails with <code class="language-plaintext highlighter-rouge">EEXIST</code> when the path already exists, so checking that the lock is free and taking it happen in one call. If two runs try at the same moment, only one of them succeeds in creating the directory. There is no lock daemon and no file content to parse, and shell scripts and Python can share the same lock.</p>
+
+<p>Song generation takes the lock like this just before the remote run. At the moment it takes the lock it also reads the start time from the server’s clock, which the cleanup script in section 7 uses to pick out the files this run created.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>ssh &lt;host&gt; <span class="s2">"mkdir .ace-step/.lock &amp;&amp; echo '&lt;job&gt; &lt;host&gt; &lt;pid&gt; &lt;scope&gt;' &gt; .ace-step/.lock/owner &amp;&amp; date +%s"</span>
+</code></pre></div></div>
+
+<p>The <code class="language-plaintext highlighter-rouge">owner</code> file inside the lock directory holds one line saying who took the lock. That note is used when reclaiming a leftover lock and when releasing the lock.</p>
+
+<p>If the command fails, another run holds the lock, and this run does not start.</p>
+
+<h3 id="how-the-training-script-waits-for-and-releases-the-lock">How the Training Script Waits for and Releases the Lock</h3>
+
+<p>The voice training script (<code class="language-plaintext highlighter-rouge">train.sh</code>) and the script that converts the same takes with several voice models to compare them (<code class="language-plaintext highlighter-rouge">compare.sh</code>) use the same directory as their lock. Before its start time (19:00 KST by default), training waits; after that it tries the lock every 30 seconds. Training waits up to 4 hours, comparison conversion up to 1 hour. At first each script carried its own waiting code; on 2026-12-11 I moved it into shared functions. Reduced to their core, they look like this:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">lock</span><span class="o">=</span><span class="nv">$HOME</span>/.ace-step/.lock
+
+gpu_lock_take<span class="o">()</span> <span class="o">{</span>                     <span class="c"># &lt;name&gt; &lt;max wait in minutes&gt;</span>
+  <span class="nb">local </span><span class="nv">deadline</span><span class="o">=</span><span class="k">$((</span><span class="si">$(</span><span class="nb">date</span> +%s<span class="si">)</span> <span class="o">+</span> <span class="nv">$2</span> <span class="o">*</span> <span class="m">60</span><span class="k">))</span>
+  <span class="k">while</span> :<span class="p">;</span> <span class="k">do
+    </span>bash <span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.ace-step/tools/lock_reclaim.sh"</span> <span class="o">||</span> <span class="nb">true</span>   <span class="c"># reclaim a dead run's lock</span>
+    <span class="nb">mkdir</span> <span class="s2">"</span><span class="nv">$lock</span><span class="s2">"</span> 2&gt;/dev/null <span class="o">&amp;&amp;</span> <span class="nb">break</span>
+    <span class="o">[</span> <span class="s2">"</span><span class="si">$(</span><span class="nb">date</span> +%s<span class="si">)</span><span class="s2">"</span> <span class="nt">-lt</span> <span class="s2">"</span><span class="nv">$deadline</span><span class="s2">"</span> <span class="o">]</span> <span class="o">||</span> <span class="o">{</span> <span class="nb">echo</span> <span class="s2">"LOCK-TIMEOUT"</span><span class="p">;</span> <span class="k">return </span>75<span class="p">;</span> <span class="o">}</span>
+    <span class="nb">sleep </span>30
+  <span class="k">done
+  </span><span class="nv">started</span><span class="o">=</span><span class="si">$(</span><span class="nb">date</span> +%s<span class="si">)</span>
+  <span class="nv">note</span><span class="o">=</span><span class="s2">"</span><span class="nv">$1</span><span class="s2"> </span><span class="si">$(</span><span class="nb">hostname</span><span class="si">)</span><span class="s2"> </span><span class="nv">$$</span><span class="s2"> -"</span>
+  <span class="nb">echo</span> <span class="s2">"</span><span class="nv">$note</span><span class="s2">"</span> <span class="o">&gt;</span> <span class="s2">"</span><span class="nv">$lock</span><span class="s2">/owner"</span>
+<span class="o">}</span>
+
+gpu_lock_release<span class="o">()</span> <span class="o">{</span>
+  bash <span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.ace-step/tools/server_cleanup.sh"</span> <span class="s2">"</span><span class="nv">$started</span><span class="s2">"</span> <span class="o">||</span> <span class="nb">true</span>
+  <span class="c"># A lock another run has taken in the meantime is left alone</span>
+  <span class="o">[</span> <span class="s2">"</span><span class="si">$(</span><span class="nb">cat</span> <span class="s2">"</span><span class="nv">$lock</span><span class="s2">/owner"</span> 2&gt;/dev/null<span class="si">)</span><span class="s2">"</span> <span class="o">=</span> <span class="s2">"</span><span class="nv">$note</span><span class="s2">"</span> <span class="o">]</span> <span class="o">||</span> <span class="k">return </span>0
+  <span class="nb">rm</span> <span class="nt">-f</span> <span class="s2">"</span><span class="nv">$lock</span><span class="s2">/owner"</span><span class="p">;</span> <span class="nb">rmdir</span> <span class="s2">"</span><span class="nv">$lock</span><span class="s2">"</span>
+<span class="o">}</span>
+
+gpu_lock_take myvoice-train 240 <span class="o">||</span> <span class="nb">exit</span> <span class="nv">$?</span>
+release<span class="o">()</span> <span class="o">{</span>
+  <span class="nb">rm</span> <span class="nt">-rf</span> <span class="s2">"</span><span class="nv">$scratch</span><span class="s2">"</span>
+  <span class="c"># Stop every scope this run started, then release the lock</span>
+  <span class="k">for </span>s <span class="k">in </span>preprocess extract train index<span class="p">;</span> <span class="k">do
+    </span>systemctl <span class="nt">--user</span> stop <span class="s2">"myvoice-</span><span class="nv">$s</span><span class="s2">-</span><span class="nv">$started</span><span class="s2">.scope"</span> 2&gt;/dev/null <span class="o">||</span> <span class="nb">true
+  </span><span class="k">done
+  </span>gpu_lock_release
+<span class="o">}</span>
+<span class="nb">trap </span>release EXIT
+</code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">trap release EXIT</code> is set only after the lock is taken, because an exit path that never took the lock must not delete another run’s lock. Once the lock is held, the <code class="language-plaintext highlighter-rouge">EXIT</code> trap runs the scratch cleanup, the scope stop, the cleanup script and the lock release in turn, whether training fails or stops midway.</p>
+
+<p>There is no separate <code class="language-plaintext highlighter-rouge">TERM</code> trap. With only an <code class="language-plaintext highlighter-rouge">EXIT</code> trap, bash runs it as soon as SIGTERM arrives, but adding <code class="language-plaintext highlighter-rouge">trap 'exit 143' TERM</code> makes bash wait for the running command to finish first. I sent SIGTERM after 1 second to a script running <code class="language-plaintext highlighter-rouge">sleep 6</code>: cleanup started at 1 second without the <code class="language-plaintext highlighter-rouge">TERM</code> trap and at 6 seconds with it (bash 3.2 and 5.3).</p>
+
+<h3 id="reclaiming-a-lock-left-by-kill--9">Reclaiming a Lock Left by kill -9</h3>
+
+<p>SIGKILL skips even the <code class="language-plaintext highlighter-rouge">EXIT</code> trap. On 2026-11-26 a killed song generation run left its lock behind, and voice training could not start for an hour. So <code class="language-plaintext highlighter-rouge">lock_reclaim.sh</code> now runs before every attempt to take the lock. It removes the lock only when all of these hold:</p>
+
+<ul>
+  <li>The run named in <code class="language-plaintext highlighter-rouge">owner</code> has ended. A job started on the server is checked by its pid and scope; song generation, started over ssh from another computer, is checked by its scope.</li>
+  <li>No process is using the GPU.</li>
+  <li>The <code class="language-plaintext highlighter-rouge">owner</code> file has not been updated for more than 15 minutes.</li>
+</ul>
+
+<p>A lock without an <code class="language-plaintext highlighter-rouge">owner</code> file, or one whose owner cannot be checked, is left for a person to look at. Removing a live run’s lock would put two runs on the GPU at once, while a leftover lock only costs waiting or a manual delete.</p>
+
+<p>Checking the owner by pid leaves one gap. I have not hit it; I found it while rereading the code. If another process has the same pid after a reboot, the check takes the finished run for a live one and leaves its lock in place. No lock is removed by mistake, but the next run waits needlessly. So a user timer that runs after boot compares the modification times of the lock directory and <code class="language-plaintext highlighter-rouge">owner</code> with the boot time (<code class="language-plaintext highlighter-rouge">btime</code> in <code class="language-plaintext highlighter-rouge">/proc/stat</code>) and removes a lock created before the boot.</p>
+
+<h3 id="checking-gpu-use-outside-the-lock">Checking GPU Use Outside the Lock</h3>
+
+<p>The lock is only an agreement among these jobs. A process might use the GPU without going through it, so the start conditions also include the GPU state as <code class="language-plaintext highlighter-rouge">nvidia-smi</code> reports it. If any process is computing on the GPU, or GPU memory use is above 1024 MiB, the GPU counts as busy.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="3-what-goes-into-the-start-conditions-and-what-stays-out">3. What Goes into the Start Conditions and What Stays Out</h2>
+
+<h3 id="five-conditions-and-where-they-are-read">Five Conditions and Where They Are Read</h3>
+
+<p>Even with the lock and the GPU free, a run does not start right away. The server-side start conditions set on 2026-11-24 are below, and if any one of them fails, the run does not start.</p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 18%;">Condition</th>
+      <th style="width: 44%;">Threshold</th>
+      <th style="width: 38%;">Read from</th>
+    </tr>
+    <tr>
+      <td>Lock and GPU</td>
+      <td>No other run holds the lock or the GPU</td>
+      <td><code>~/.ace-step/.lock</code>, <code>nvidia-smi</code></td>
+    </tr>
+    <tr>
+      <td>CPU</td>
+      <td>Under 80% busy</td>
+      <td><code>/proc/stat</code>, read twice 1 second apart</td>
+    </tr>
+    <tr>
+      <td>Swap</td>
+      <td>Zero swap-out over 1 second</td>
+      <td>The increase of <code>pswpout</code> in <code>/proc/vmstat</code></td>
+    </tr>
+    <tr>
+      <td>Memory pressure</td>
+      <td>PSI <code>full avg10</code> under 10</td>
+      <td><code>/proc/pressure/memory</code></td>
+    </tr>
+    <tr>
+      <td>Free memory</td>
+      <td><code>MemAvailable</code> - this run's anonymous memory peak ≥ 20% of <code>MemTotal</code></td>
+      <td><code>/proc/meminfo</code></td>
+    </tr>
+  </table>
+</div>
+
+<p>Some values were deliberately left out of the conditions: swap usage, page cache, and the 16 GB memory cap from section 5. The reasons follow one at a time below.</p>
+
+<p>The state is read on the server in a single shell call. Trimmed from the actual script to the parts that matter:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">o</span><span class="o">=</span><span class="si">$(</span><span class="nb">awk</span> <span class="s1">'$1=="pswpout"{print $2}'</span> /proc/vmstat<span class="si">)</span>
+<span class="nb">read</span> <span class="nt">-r</span> _ a b c d e f g h _ &lt; /proc/stat<span class="p">;</span> <span class="nb">sleep </span>1<span class="p">;</span> <span class="nb">read</span> <span class="nt">-r</span> _ A B C D E F G H _ &lt; /proc/stat
+<span class="nv">t</span><span class="o">=</span><span class="k">$((</span>A+B+C+D+E+F+G+H-a-b-c-d-e-f-g-h<span class="k">))</span><span class="p">;</span> <span class="nv">i</span><span class="o">=</span><span class="k">$((</span>D+E-d-e<span class="k">))</span><span class="p">;</span> <span class="nb">echo </span><span class="nv">cpu_busy</span><span class="o">=</span><span class="k">$((</span><span class="m">100</span><span class="o">*(</span>t-i<span class="o">)/</span>t<span class="k">))</span>
+<span class="nb">echo </span><span class="nv">swap_out</span><span class="o">=</span><span class="k">$((</span> <span class="si">$(</span><span class="nb">awk</span> <span class="s1">'$1=="pswpout"{print $2}'</span> /proc/vmstat<span class="si">)</span> <span class="o">-</span> o <span class="k">))</span>
+
+<span class="nb">awk</span> <span class="s1">'/MemTotal/{m=$2} /MemAvailable/{v=$2}
+     END{printf "free_gb=%.1f\nmem_total_gb=%.1f\n", v/1048576, m/1048576}'</span> /proc/meminfo
+
+<span class="nb">awk</span> <span class="s1">'$1=="full"{split($2,x,"="); print "psi_full_avg10=" x[2]}'</span> /proc/pressure/memory
+
+<span class="nb">echo </span><span class="nv">gpu_used_mib</span><span class="o">=</span><span class="si">$(</span>nvidia-smi <span class="nt">--query-gpu</span><span class="o">=</span>memory.used <span class="nt">--format</span><span class="o">=</span>csv,noheader,nounits | <span class="nb">head</span> <span class="nt">-1</span><span class="si">)</span>
+<span class="nb">echo </span><span class="nv">gpu_apps</span><span class="o">=</span><span class="si">$(</span>nvidia-smi <span class="nt">--query-compute-apps</span><span class="o">=</span>pid <span class="nt">--format</span><span class="o">=</span>csv,noheader | <span class="nb">grep</span> <span class="nt">-c</span> .<span class="si">)</span>
+</code></pre></div></div>
+
+<p>CPU is computed by reading the cumulative ticks in <code class="language-plaintext highlighter-rouge">/proc/stat</code> twice, 1 second apart, and taking the share of the added ticks that is neither idle nor iowait. For swap, the only question is how many pages <code class="language-plaintext highlighter-rouge">pswpout</code> grew by in that same second.</p>
+
+<h3 id="swap-out-instead-of-swap-usage">Swap-Out Instead of Swap Usage</h3>
+
+<p>Swap on this server is always full of old pages. VM memory that has not been touched for a while has been moved out to swap, and nothing is moving right now. With swap usage as a condition, the server would always count as busy.</p>
+
+<p>What matters is RAM running short right now, with pages being written out to disk. So swap is judged by the number of pages swapped out in 1 second rather than by usage, and a run does not start when that number is above zero.</p>
+
+<div class="quote-box">
+  <p>Swap that is full and swap that is growing have to be read separately. That holds on macOS as well.</p>
+</div>
+
+<h3 id="memory-pressure-from-psi-full-avg10">Memory Pressure from PSI full avg10</h3>
+
+<p>PSI (Pressure Stall Information) is the share of time that tasks were stalled for lack of a resource. <code class="language-plaintext highlighter-rouge">/proc/pressure/memory</code> has two lines:</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+</code></pre></div></div>
+
+<p>Per the kernel documentation, <code class="language-plaintext highlighter-rouge">some</code> is the share of time in which at least some tasks were stalled on memory, and <code class="language-plaintext highlighter-rouge">full</code> is the share of time in which all non-idle tasks were stalled at once. A rising <code class="language-plaintext highlighter-rouge">full</code> means time in which nothing gets done even with CPU available, and the kernel documentation treats a workload that stays in this state as thrashing. <code class="language-plaintext highlighter-rouge">avg10</code> is the value over the last 10 seconds.</p>
+
+<p>The start condition is <code class="language-plaintext highlighter-rouge">full avg10</code> under <code class="language-plaintext highlighter-rouge">PSI_FULL_LIMIT</code> (10). Unlike swap usage, which reflects the past, it shows whether tasks actually stalled in the last 10 seconds, so it answers “is memory tight right now” most directly.</p>
+
+<h3 id="free-memory-from-memavailable">Free Memory from MemAvailable</h3>
+
+<p>The free memory condition is this expression:</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>MemAvailable - this run's anonymous memory peak &gt;= MemTotal x 0.2
+</code></pre></div></div>
+
+<p><code class="language-plaintext highlighter-rouge">MemAvailable</code> is an estimate of how much memory can be given to a new program without swapping. According to the kernel documentation, it is computed from MemFree taking into account reclaimable slab and the file LRU lists, that is, the page cache. The condition means that 20% of the server’s total memory must remain after this run starts; put the other way, the VMs and this run together must not cross the 80% line. The Python side of the decision is these few lines:</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">keep</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="sh">"</span><span class="s">mem_total_gb</span><span class="sh">"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mi">100</span> <span class="o">-</span> <span class="n">LIMIT</span><span class="p">)</span> <span class="o">/</span> <span class="mi">100</span>   <span class="c1"># LIMIT = 80, 20% of MemTotal
+</span><span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="sh">"</span><span class="s">free_gb</span><span class="sh">"</span><span class="p">]</span> <span class="o">-</span> <span class="n">anon_gb</span> <span class="o">&lt;</span> <span class="n">keep</span><span class="p">:</span>                 <span class="c1"># free_gb = MemAvailable
+</span>    <span class="n">found</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="sa">f</span><span class="sh">"</span><span class="si">{</span><span class="n">state</span><span class="p">[</span><span class="sh">'</span><span class="s">free_gb</span><span class="sh">'</span><span class="p">]</span><span class="si">}</span><span class="s"> GB available; the run</span><span class="sh">'</span><span class="s">s </span><span class="si">{</span><span class="n">anon_gb</span><span class="si">:</span><span class="n">g</span><span class="si">}</span><span class="s"> GB would leave less than </span><span class="sh">"</span>
+                 <span class="sa">f</span><span class="sh">"</span><span class="si">{</span><span class="n">keep</span><span class="si">:</span><span class="p">.</span><span class="mi">1</span><span class="n">f</span><span class="si">}</span><span class="s"> GB (</span><span class="si">{</span><span class="mi">100</span> <span class="o">-</span> <span class="n">LIMIT</span><span class="si">}</span><span class="s">%) free</span><span class="sh">"</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">state</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="sh">"</span><span class="s">swap_out</span><span class="sh">"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">found</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="sa">f</span><span class="sh">"</span><span class="s">swapping out (</span><span class="si">{</span><span class="n">state</span><span class="p">[</span><span class="sh">'</span><span class="s">swap_out</span><span class="sh">'</span><span class="p">]</span><span class="si">:</span><span class="p">.</span><span class="mi">0</span><span class="n">f</span><span class="si">}</span><span class="s"> pages in 1 s)</span><span class="sh">"</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">state</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="sh">"</span><span class="s">psi_full_avg10</span><span class="sh">"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">PSI_FULL_LIMIT</span><span class="p">:</span>
+    <span class="n">found</span><span class="p">.</span><span class="nf">append</span><span class="p">(</span><span class="sa">f</span><span class="sh">"</span><span class="s">memory pressure: PSI full avg10 </span><span class="si">{</span><span class="n">state</span><span class="p">[</span><span class="sh">'</span><span class="s">psi_full_avg10</span><span class="sh">'</span><span class="p">]</span><span class="si">:</span><span class="n">g</span><span class="si">}</span><span class="s"> (limit </span><span class="si">{</span><span class="n">PSI_FULL_LIMIT</span><span class="si">:</span><span class="n">g</span><span class="si">}</span><span class="s">)</span><span class="sh">"</span><span class="p">)</span>
+</code></pre></div></div>
+
+<p>The run starts only when <code class="language-plaintext highlighter-rouge">found</code> is empty. Each failed condition is kept as a sentence and shown to the user in section 6.</p>
+
+<h3 id="leaving-page-cache-out-and-no-drop_caches">Leaving Page Cache Out, and No drop_caches</h3>
+
+<p>Reading model files during a run grows the page cache. But page cache is space the kernel reclaims when memory is needed, and <code class="language-plaintext highlighter-rouge">MemAvailable</code> already accounts for that. The measurement taken on 2026-11-24 reached the same conclusion: the page cache a run creates is reclaimable. So the amount charged to this run is only its anonymous memory peak, without page cache. Checking the page cache itself is covered under “Page Cache Management in Linux” in <a href="/category/cs/os-cache-disk/">OS Cache and Disk I/O</a>.</p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>No drop_caches to pass the check</strong><br /><br />
+  For the same reason, a second rule came with it: never empty the caches to make the conditions pass. <code>drop_caches</code> empties the clean page cache of the whole server. But <code>MemAvailable</code> already counts that cache as reclaimable, so emptying it barely raises the value the condition reads. What it does do is wipe the cache that other work on the server, the VMs included, was using.
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="4-recording-each-runs-memory-peak">4. Recording Each Run’s Memory Peak</h2>
+
+<h3 id="the-estimate-used-without-a-record">The Estimate Used Without a Record</h3>
+
+<p>The “anonymous memory peak of this run” in the start condition differs by model. It starts from an estimate, and every run records its actual peak so the next run uses that value instead.</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <tr>
+      <th>Model</th>
+      <th>Value used without a record (<code>RUN_ANON_GB</code>)</th>
+    </tr>
+    <tr>
+      <td>ACE-Step XL</td>
+      <td>12 GB</td>
+    </tr>
+    <tr>
+      <td>HeartMuLa</td>
+      <td>3 GB</td>
+    </tr>
+    <tr>
+      <td>Song generation + voice conversion</td>
+      <td>The larger of the two (voice conversion assumed at 6 GB)</td>
+    </tr>
+  </table>
+</div>
+
+<p>The XL peak is about four times HeartMuLa’s. With the VMs’ share taken out, about 10 GB of headroom is usually left below the 80% line, so XL runs end up waiting for room more often than HeartMuLa runs.</p>
+
+<h3 id="sampling-the-scopes-anon-every-05-seconds">Sampling the Scope’s anon Every 0.5 Seconds</h3>
+
+<p>The peak is measured directly in the cgroup of the scope the run is placed in (section 5). A small shell wrapper around the run command finds its own cgroup path and, in the background, reads the <code class="language-plaintext highlighter-rouge">anon</code> value of <code class="language-plaintext highlighter-rouge">memory.stat</code> every 0.5 seconds, writing the largest value seen to a file.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nv">cg</span><span class="o">=</span>/sys/fs/cgroup<span class="si">$(</span><span class="nb">cut</span> <span class="nt">-d</span>: <span class="nt">-f3</span> /proc/self/cgroup<span class="si">)</span>
+<span class="o">(</span><span class="nv">peak</span><span class="o">=</span>0<span class="p">;</span> <span class="k">while </span><span class="nb">sleep </span>0.5<span class="p">;</span> <span class="k">do </span><span class="nv">a</span><span class="o">=</span><span class="si">$(</span><span class="nb">awk</span> <span class="s1">'$1=="anon"{print $2}'</span> <span class="s2">"</span><span class="nv">$cg</span><span class="s2">/memory.stat"</span><span class="si">)</span><span class="p">;</span> <span class="k">if</span> <span class="o">[</span> <span class="s2">"</span><span class="k">${</span><span class="nv">a</span><span class="k">:-</span><span class="nv">0</span><span class="k">}</span><span class="s2">"</span> <span class="nt">-gt</span> <span class="s2">"</span><span class="nv">$peak</span><span class="s2">"</span> <span class="o">]</span><span class="p">;</span> <span class="k">then
+  </span><span class="nv">peak</span><span class="o">=</span><span class="nv">$a</span><span class="p">;</span> <span class="nb">echo</span> <span class="s2">"</span><span class="nv">$peak</span><span class="s2">"</span> <span class="o">&gt;</span> <span class="s2">"</span><span class="nv">$0</span><span class="s2">"</span><span class="p">;</span> <span class="k">fi</span><span class="p">;</span> <span class="k">done</span><span class="o">)</span> &amp;
+<span class="nv">sampler</span><span class="o">=</span><span class="nv">$!</span>
+<span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="p">;</span> <span class="nv">rc</span><span class="o">=</span><span class="nv">$?</span>
+<span class="nb">kill</span> <span class="s2">"</span><span class="nv">$sampler</span><span class="s2">"</span> 2&gt;/dev/null<span class="p">;</span> <span class="nb">exit</span> <span class="s2">"</span><span class="nv">$rc</span><span class="s2">"</span>
+</code></pre></div></div>
+
+<p>On cgroup v2, <code class="language-plaintext highlighter-rouge">/proc/self/cgroup</code> is a single line, <code class="language-plaintext highlighter-rouge">0::&lt;path&gt;</code>, so the third field is the path under <code class="language-plaintext highlighter-rouge">/sys/fs/cgroup</code>. It reads <code class="language-plaintext highlighter-rouge">anon</code> from <code class="language-plaintext highlighter-rouge">memory.stat</code> rather than <code class="language-plaintext highlighter-rouge">memory.current</code> for the same reason as in section 3: <code class="language-plaintext highlighter-rouge">memory.current</code> includes page cache, while <code class="language-plaintext highlighter-rouge">anon</code> counts only memory obtained through <code class="language-plaintext highlighter-rouge">brk()</code> or anonymous <code class="language-plaintext highlighter-rouge">mmap()</code>. In this scope, where swap is blocked, that is the share that cannot be reclaimed. The run command’s exit code is returned unchanged, so the wrapper never turns a failure into a success. With a 0.5-second interval, a spike shorter than that can be missed.</p>
+
+<h3 id="using-the-maximum-of-the-last-five">Using the Maximum of the Last Five</h3>
+
+<p>When a run ends, its peak is converted from bytes to GB and appended to that model’s list, and only the last <code class="language-plaintext highlighter-rouge">KEEP_PEAKS</code> (5) are kept. The next run uses the maximum of that list as its peak.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">peaks</span><span class="p">[</span><span class="n">turn</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">peaks</span><span class="p">.</span><span class="nf">get</span><span class="p">(</span><span class="n">turn</span><span class="p">,</span> <span class="p">[]),</span> <span class="n">gb</span><span class="p">][</span><span class="o">-</span><span class="n">KEEP_PEAKS</span><span class="p">:]</span>   <span class="c1"># record: keep the last 5 only
+</span><span class="bp">...</span>
+<span class="k">if</span> <span class="n">peaks</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nf">max</span><span class="p">(</span><span class="n">peaks</span><span class="p">)</span>                                    <span class="c1"># decide: the maximum of the last 5
+</span><span class="k">return</span> <span class="n">RUN_ANON_GB</span><span class="p">[</span><span class="n">engine</span><span class="p">]</span>                               <span class="c1"># no record: the estimate
+</span></code></pre></div></div>
+
+<p>It uses the maximum rather than the average because the value is a floor: at least this much room has to be there. Keeping only five stops an old value from deciding runs after the model or its settings change. The gap between estimate and measurement is large, too. Voice conversion is assumed at 6 GB when there is no record, but on 2026-11-25 a HeartMuLa run that made two takes and converted them peaked at 3.3 GB. Once a single measurement is recorded, the measured value replaces the estimate.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="5-confining-each-run-in-a-systemd-run-scope">5. Confining Each Run in a systemd-run Scope</h2>
+
+<h3 id="the-command">The Command</h3>
+
+<p>A run that passes the start conditions is launched with this command. The peak-sampling shell from section 4 runs inside it.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>systemd-run <span class="nt">--user</span> <span class="nt">--scope</span> <span class="nt">--quiet</span> <span class="nt">--unit</span><span class="o">=</span>acestep-song-&lt;run-id&gt; <span class="se">\</span>
+  <span class="nt">-p</span> <span class="nv">MemoryMax</span><span class="o">=</span>16G <span class="nt">-p</span> <span class="nv">MemorySwapMax</span><span class="o">=</span>0 <span class="se">\</span>
+  <span class="nb">nice</span> <span class="nt">-n</span> 10 bash <span class="nt">-c</span> <span class="s2">"</span><span class="nv">$ANON_SAMPLER</span><span class="s2">"</span> &lt;peak-file&gt; &lt;engine command...&gt;
+</code></pre></div></div>
+
+<p>Voice training and comparison conversion also run each stage in a scope with the same options. Only the scope name differs, in the form <code class="language-plaintext highlighter-rouge">myvoice-&lt;stage&gt;-&lt;start time&gt;</code>, and section 6 uses that prefix to tell who is holding the server.</p>
+
+<h3 id="what-each-option-does-and-why">What Each Option Does and Why</h3>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 20%;">Option</th>
+      <th style="width: 42%;">What it does</th>
+      <th style="width: 38%;">Why it was chosen</th>
+    </tr>
+    <tr>
+      <td><code>--user --scope</code></td>
+      <td>Creates a transient scope in the calling user's service manager; systemd-run is the command's direct parent and runs it synchronously</td>
+      <td>The result can be awaited directly, and the processes are bound to that scope's cgroup</td>
+    </tr>
+    <tr>
+      <td><code>--unit=</code></td>
+      <td>Sets the scope name explicitly</td>
+      <td>Naming it after the run type and time makes the scope easy to find and stop later</td>
+    </tr>
+    <tr>
+      <td><code>-p MemoryMax=16G</code></td>
+      <td>Maps to cgroup v2 <code>memory.max</code>. If usage cannot be brought back under the cap, the OOM killer acts inside that scope</td>
+      <td>An overflowing run ends inside its own box instead of taking memory from the VMs</td>
+    </tr>
+    <tr>
+      <td><code>-p MemorySwapMax=0</code></td>
+      <td>Maps to cgroup v2 <code>memory.swap.max</code>. At 0, this cgroup's anonymous memory never goes out to swap at all</td>
+      <td>Prevents a run from holding on through swap while pushing the VMs into swap too</td>
+    </tr>
+    <tr>
+      <td><code>nice -n 10</code></td>
+      <td>Raises the niceness by 10, lowering CPU priority (-20 is the highest, 19 the lowest)</td>
+      <td>The run yields when the CPU is shared</td>
+    </tr>
+  </table>
+</div>
+
+<p>The intent behind <code class="language-plaintext highlighter-rouge">MemorySwapMax=0</code> is spelled out in the code comment: better that a run dies inside its own scope than pushes the VMs into swap. How <code class="language-plaintext highlighter-rouge">nice</code> affects CPU priority is covered in the nice, cpuset and taskset parts of <a href="/category/cs/context-switching/">Context Switch Deep Dive</a>. Note that under group scheduling, nice is compared only among threads in the same cgroup, so the share split with the VMs, which sit in a different cgroup, is set by the cgroups’ CPU weight.</p>
+
+<p>For a memory cap to apply to a <code class="language-plaintext highlighter-rouge">--user</code> scope, the memory controller must be delegated to the user service manager (<code class="language-plaintext highlighter-rouge">user@&lt;uid&gt;.service</code>). On a new server, check it once:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">cat</span> /sys/fs/cgroup/user.slice/user-<span class="si">$(</span><span class="nb">id</span> <span class="nt">-u</span><span class="si">)</span>.slice/user@<span class="si">$(</span><span class="nb">id</span> <span class="nt">-u</span><span class="si">)</span>.service/cgroup.controllers
+</code></pre></div></div>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>No memory controller, no cap</strong><br /><br />
+  If <code>memory</code> is missing from the output, the <code>MemoryMax</code> given to a <code>--user</code> scope is not applied. The default <code>user@.service</code> shipped with systemd hands over the memory controller with <code>Delegate=pids memory cpu</code>, so if it is missing, check the distribution's unit file or its drop-in settings.
+</div>
+
+<h3 id="why-the-16-gb-cap-differs-from-the-start-condition">Why the 16 GB Cap Differs from the Start Condition</h3>
+
+<p>The cap is 16 GB, yet the start condition checks for 12 GB or 3 GB of room. The two values measure different things. <code class="language-plaintext highlighter-rouge">memory.max</code> is a cap on the cgroup’s usage including page cache, and when usage reaches it, the kernel reclaims that cgroup’s memory before calling the OOM killer. In this scope, where swap is blocked, what can be reclaimed is mainly page cache. So part of the 16 GB box is cache that can be emptied at any time, and what actually competes with other work is the anonymous memory.</p>
+
+<p>On top of that, with the VMs’ share taken out, about 10 GB of headroom is left below the 80% line, so demanding a full 16 GB free at start would mean a run on this server normally never finds room to start. 16 GB is the per-run share listed in the tool’s README under server requirements (an NVIDIA GPU with 12 GB or more, and 16 GB of RAM per run).</p>
+
+<p>An OOM kill does not mean that raising <code class="language-plaintext highlighter-rouge">MemoryMax</code> will help, though. Some programs read the cgroup’s <code class="language-plaintext highlighter-rouge">memory.max</code> themselves and use more memory to match it. ComfyUI (v0.48.0), which generates video clips on the same server and is not one of the three jobs above, did exactly that. It keeps model weights in RAM until only about 2 GB is left below the cap, and that memory is anonymous, which the kernel cannot reclaim in this scope because swap is blocked. When I raised the cap from 16 GB to 20 GB, the anonymous memory, sampled every 3 seconds, rose with it from 13.9 GB to 17.7-17.9 GB. The room left for the final VAE decode did not grow from about 2 GB. At 16 GB, 18 of 274 clips failed with an OOM kill; at 20 GB, all 51 did, so I put the cap back to 16 GB. After changing the cap, test it first with one run from start to finish.</p>
+
+<h3 id="exit-code-137">Exit Code 137</h3>
+
+<p>When the cap is hit and the OOM killer kills the run, the shell usually returns 137 (128 + 9), which corresponds to SIGKILL (9). But a SIGKILL unrelated to OOM also yields 137. And systemd’s default <code class="language-plaintext highlighter-rouge">OOMPolicy=stop</code> cleans up the remaining processes of a scope in which an OOM kill happened, so if the wrapper shell receives SIGTERM before it returns the exit code, 143 can show up instead.</p>
+
+<p>When the remote command ends with a nonzero value, the song generation code shows the exit code unchanged and adds the note that 137 means the run hit <code class="language-plaintext highlighter-rouge">MemoryMax=16G</code>. To be certain, look for the OOM killer record in <code class="language-plaintext highlighter-rouge">journalctl --user -u &lt;scope name&gt;</code>. Even when an OOM kill happens, the overflow does not spread to the VMs; what failed is this one run.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="6-stopping-a-long-wait-to-ask-the-user">6. Stopping a Long Wait to Ask the User</h2>
+
+<h3 id="rechecking-every-30-seconds-with-wait">Rechecking Every 30 Seconds with –wait</h3>
+
+<p>When the server is busy, the default is to refuse to start. With <code class="language-plaintext highlighter-rouge">--wait &lt;minutes&gt;</code>, it rechecks the start conditions every <code class="language-plaintext highlighter-rouge">WAIT_POLL_SECONDS</code> (30 seconds) instead of refusing. If the conditions pass but another run takes the lock first in the meantime, it waits the same way.</p>
+
+<p>The problem is how long the wait can get. If song generation holds the lock, it is a matter of minutes; if voice training holds it, hours. The session that called the run keeps waiting without knowing which of the two it is.</p>
+
+<h3 id="stopping-after-60-seconds-with-exit-code-4">Stopping After 60 Seconds with Exit Code 4</h3>
+
+<p>On 2026-11-24 I set the rule that no wait continues silently past <code class="language-plaintext highlighter-rouge">ASK_AFTER_SECONDS</code> (60 seconds). After 60 seconds the run ends with <code class="language-plaintext highlighter-rouge">EXIT_ASK</code> (4), even if time given to <code class="language-plaintext highlighter-rouge">--wait</code> remains.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">WAIT_POLL_SECONDS</span> <span class="o">=</span> <span class="mi">30</span>
+<span class="n">ASK_AFTER_SECONDS</span> <span class="o">=</span> <span class="mi">60</span>
+<span class="n">EXIT_ASK</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="bp">...</span>
+<span class="k">if</span> <span class="n">time</span><span class="p">.</span><span class="nf">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span> <span class="o">&gt;=</span> <span class="n">ASK_AFTER_SECONDS</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="nc">StillWaiting</span><span class="p">(</span><span class="sa">f</span><span class="sh">"</span><span class="s">waited </span><span class="si">{</span><span class="n">time</span><span class="p">.</span><span class="nf">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="si">:</span><span class="p">.</span><span class="mi">0</span><span class="n">f</span><span class="si">}</span><span class="s"> s for </span><span class="si">{</span><span class="n">args</span><span class="p">.</span><span class="n">host</span><span class="si">}</span><span class="se">\n</span><span class="sh">"</span>
+                       <span class="o">+</span> <span class="nf">why_busy</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">host</span><span class="p">,</span> <span class="n">local</span><span class="p">,</span> <span class="n">found</span><span class="p">),</span> <span class="sh">"</span><span class="s">run the same command again to keep waiting</span><span class="sh">"</span><span class="p">)</span>
+</code></pre></div></div>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+    flowchart TD
+      A["Check the start conditions"] --&gt; B{"Busy, or another run took the lock?"}
+      B --&gt;|No| C["Start the run"]
+      B --&gt;|"Yes, no wait option"| D["Refuse to start"]
+      B --&gt;|"Yes, wait option given"| E{"Waited 60 s?"}
+      E --&gt;|No| F["Sleep 30 s"]
+      F --&gt; A
+      E --&gt;|Yes| G["Exit with EXIT_ASK (4)"]
+      G --&gt; H["Calling session explains the wait and asks the user"]
+      H --&gt;|Keep waiting| I["Run the same command again"]
+      I --&gt; A
+  </div>
+</div>
+
+<div class="diagram-caption">
+  <p>The wait path: polling every 30 seconds, and no wait running silently past 60 seconds</p>
+</div>
+
+<p>A separate exit code lets the caller tell “failed” apart from “needs to ask”. On 4, the calling session explains to the user why it is waiting and asks whether to keep waiting. The exception is a run the user has booked a time for: with <code class="language-plaintext highlighter-rouge">--reserve-until HH:MM</code>, it waits until that time without asking.</p>
+
+<h3 id="printing-who-holds-the-server">Printing Who Holds the Server</h3>
+
+<p>When it stops, it prints the failed conditions together with who holds the server. On the server it reads the lock directory’s modification time, the <code class="language-plaintext highlighter-rouge">owner</code> note and the list of running user scopes.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">echo </span><span class="nv">lock</span><span class="o">=</span><span class="si">$(</span><span class="nb">stat</span> <span class="nt">-c</span> %Y .ace-step/.lock 2&gt;/dev/null<span class="si">)</span><span class="p">;</span> <span class="nb">echo </span><span class="nv">now</span><span class="o">=</span><span class="si">$(</span><span class="nb">date</span> +%s<span class="si">)</span>
+<span class="nb">echo </span><span class="nv">owner</span><span class="o">=</span><span class="si">$(</span><span class="nb">tr</span> <span class="s1">' '</span> , &lt; .ace-step/.lock/owner 2&gt;/dev/null<span class="si">)</span>
+systemctl <span class="nt">--user</span> list-units <span class="nt">--type</span><span class="o">=</span>scope <span class="nt">--state</span><span class="o">=</span>running <span class="nt">--no-legend</span> <span class="nt">--plain</span> | <span class="nb">awk</span> <span class="s1">'{print "unit=" $1}'</span>
+</code></pre></div></div>
+
+<p>The lock’s age in minutes comes from <code class="language-plaintext highlighter-rouge">now - lock</code>, and the scope name’s prefix tells the kind of job.</p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <tr>
+      <th>Scope prefix</th>
+      <th>Note added to the output</th>
+    </tr>
+    <tr>
+      <td><code>acestep-song-</code></td>
+      <td>Song generation, usually 3-10 minutes</td>
+    </tr>
+    <tr>
+      <td><code>myvoice-</code></td>
+      <td>Voice training or conversion, can hold the server for hours</td>
+    </tr>
+  </table>
+</div>
+
+<p>If no lock is held and neither kind of scope is present, it prints that no run of these jobs is visible, so a process outside the lock may be using the GPU. If only the lock is held with no scope, the <code class="language-plaintext highlighter-rouge">owner</code> note still tells which job took the lock and from which computer.</p>
+
+<p>Seeing which job has held the lock and for how many minutes, the user can judge whether the wait is worth it. If song generation holds it, wait a little longer; if training holds it, run elsewhere or put it off.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="7-cleaning-up-only-what-this-run-created">7. Cleaning Up Only What This Run Created</h2>
+
+<h3 id="cleaning-up-while-still-holding-the-lock">Cleaning Up While Still Holding the Lock</h3>
+
+<p>The remote run of song generation cleans up in <code class="language-plaintext highlighter-rouge">finally</code> in this order, whether it succeeds or fails.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">finally</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="nf">ssh</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="sa">f</span><span class="sh">"</span><span class="s">systemctl --user stop </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s">.scope 2&gt;/dev/null; touch </span><span class="si">{</span><span class="n">lock</span><span class="si">}</span><span class="s">/owner 2&gt;/dev/null; true</span><span class="sh">"</span><span class="p">,</span>
+            <span class="n">check</span><span class="o">=</span><span class="bp">False</span><span class="p">)</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="nf">fetch_and_clean</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">remote_dir</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">args</span><span class="p">.</span><span class="n">out</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">cleaned</span> <span class="o">=</span> <span class="nf">ssh</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="nf">release_lock_script</span><span class="p">(</span><span class="n">note</span><span class="p">,</span> <span class="n">scratch</span><span class="p">,</span> <span class="n">started</span><span class="p">),</span> <span class="n">check</span><span class="o">=</span><span class="bp">False</span><span class="p">).</span><span class="nf">strip</span><span class="p">()</span>
+</code></pre></div></div>
+
+<p>On the server, <code class="language-plaintext highlighter-rouge">release_lock_script</code> runs these commands:</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">rm</span> <span class="nt">-rf</span> &lt;scratch&gt;
+<span class="k">if</span> <span class="o">[</span> <span class="s2">"</span><span class="si">$(</span><span class="nb">cat</span> .ace-step/.lock/owner 2&gt;/dev/null<span class="si">)</span><span class="s2">"</span> <span class="o">=</span> <span class="s2">"&lt;this run's owner note&gt;"</span> <span class="o">]</span><span class="p">;</span> <span class="k">then
+  </span>bash .ace-step/tools/server_cleanup.sh &lt;start <span class="nb">time</span><span class="o">&gt;</span>
+  <span class="nb">rm</span> <span class="nt">-f</span> .ace-step/.lock/owner<span class="p">;</span> <span class="nb">rmdir</span> .ace-step/.lock
+<span class="k">fi</span>
+</code></pre></div></div>
+
+<ol>
+  <li>Stop the scope. If it has already ended, nothing happens. The <code class="language-plaintext highlighter-rouge">owner</code> file’s modification time is refreshed too, so the lock is not reclaimed while the results are being fetched.</li>
+  <li>Fetch the result files. The run directory on the server is deleted only when every file has arrived intact and the scope is no longer running.</li>
+  <li>Delete the run’s scratch directory.</li>
+  <li>Only if the lock still belongs to this run, run <code class="language-plaintext highlighter-rouge">server_cleanup.sh &lt;start time&gt;</code> and release the lock.</li>
+</ol>
+
+<p>The order matters: cleaning up while still holding the lock means caches the next run created are never mistaken for this run’s and deleted. The voice training script’s <code class="language-plaintext highlighter-rouge">release</code> trap follows the same order.</p>
+
+<h3 id="deleting-by-birth-time">Deleting by Birth Time</h3>
+
+<p><code class="language-plaintext highlighter-rouge">server_cleanup.sh</code> first empties <code class="language-plaintext highlighter-rouge">scratch/</code> in the two install directories and prunes the uv cache. These two are deleted regardless of birth time: <code class="language-plaintext highlighter-rouge">scratch/</code> is used only by the run holding the lock, and the uv cache is hard-linked by the venvs, so deleting it breaks nothing. Then it checks, one by one, the caches that torch, triton, CUDA and Hugging Face leave in their default locations during a run, and a list of temporary directories in <code class="language-plaintext highlighter-rouge">/tmp</code>. It deletes a path only when both of these hold:</p>
+
+<ul>
+  <li>The file is owned by my account.</li>
+  <li>Its birth time (<code class="language-plaintext highlighter-rouge">stat -c %W</code>) is at or after this run’s start time.</li>
+</ul>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">for </span>path <span class="k">in</span> <span class="s2">"</span><span class="k">${</span><span class="nv">known</span><span class="p">[@]</span><span class="k">}</span><span class="s2">"</span><span class="p">;</span> <span class="k">do</span>
+  <span class="o">[</span> <span class="nt">-e</span> <span class="s2">"</span><span class="nv">$path</span><span class="s2">"</span> <span class="o">]</span> <span class="o">&amp;&amp;</span> <span class="o">[</span> <span class="s2">"</span><span class="si">$(</span><span class="nb">stat</span> <span class="nt">-c</span> %u <span class="s2">"</span><span class="nv">$path</span><span class="s2">"</span><span class="si">)</span><span class="s2">"</span> <span class="o">=</span> <span class="s2">"</span><span class="si">$(</span><span class="nb">id</span> <span class="nt">-u</span><span class="si">)</span><span class="s2">"</span> <span class="o">]</span> <span class="o">||</span> <span class="k">continue</span>
+  <span class="c"># Birth time, not mtime: a cache dir that predates the run gets a new mtime when the run writes into it.</span>
+  <span class="nv">born</span><span class="o">=</span><span class="si">$(</span><span class="nb">stat</span> <span class="nt">-c</span> %W <span class="s2">"</span><span class="nv">$path</span><span class="s2">"</span> 2&gt;/dev/null<span class="si">)</span>
+  <span class="k">case</span> <span class="nv">$born</span> <span class="k">in</span> <span class="s1">''</span><span class="p">|</span><span class="k">*</span><span class="o">[!</span>0-9]<span class="k">*</span><span class="p">)</span> <span class="nv">born</span><span class="o">=</span>0 <span class="p">;;</span> <span class="k">esac</span>
+  <span class="k">if</span> <span class="o">[</span> <span class="s2">"</span><span class="nv">$born</span><span class="s2">"</span> <span class="nt">-ge</span> <span class="s2">"</span><span class="nv">$start</span><span class="s2">"</span> <span class="o">]</span><span class="p">;</span> <span class="k">then
+    </span><span class="nb">rm</span> <span class="nt">-rf</span> <span class="s2">"</span><span class="nv">$path</span><span class="s2">"</span> <span class="o">&amp;&amp;</span> <span class="nb">echo</span> <span class="s2">"removed </span><span class="nv">$path</span><span class="s2">"</span>
+  <span class="k">elif</span> <span class="o">[</span> <span class="nt">-n</span> <span class="s2">"</span><span class="si">$(</span>find <span class="s2">"</span><span class="nv">$path</span><span class="s2">"</span> <span class="nt">-maxdepth</span> 0 <span class="nt">-newermt</span> <span class="s2">"@</span><span class="nv">$start</span><span class="s2">"</span> 2&gt;/dev/null<span class="si">)</span><span class="s2">"</span> <span class="o">]</span><span class="p">;</span> <span class="k">then
+    </span><span class="nb">echo</span> <span class="s2">"kept </span><span class="nv">$path</span><span class="s2">: changed during the run but not created by it (or birth time unknown)"</span>
+  <span class="k">fi
+done</span>
+</code></pre></div></div>
+
+<p>The comment explains why birth time is used instead of modification time (mtime). A cache directory that existed before the run gets a new modification time when the run writes into it, so judging by mtime would delete directories that were already there. <code class="language-plaintext highlighter-rouge">stat</code>’s <code class="language-plaintext highlighter-rouge">%W</code> returns 0 when the birth time is unknown, so such files are left in place. The start time is the value read from the server’s clock when the lock was taken in section 2, so a clock difference between the calling computer and the server cannot creep in either.</p>
+
+<h3 id="paths-that-are-reported-not-deleted">Paths That Are Reported, Not Deleted</h3>
+
+<p>The cleanup script only prints, without deleting, in these cases:</p>
+
+<ul>
+  <li>A path that changed during the run but was not created by it: reported as <code class="language-plaintext highlighter-rouge">kept ...</code>.</li>
+  <li>Files owned by my account outside the cleanup list that appeared or changed after the start time (by <code class="language-plaintext highlighter-rouge">find -newermt</code>, which goes by modification time), under <code class="language-plaintext highlighter-rouge">/tmp</code>, <code class="language-plaintext highlighter-rouge">/var/tmp</code>, <code class="language-plaintext highlighter-rouge">/dev/shm</code> and <code class="language-plaintext highlighter-rouge">~/.cache</code>, up to 20 of them: reported as <code class="language-plaintext highlighter-rouge">left in place, check by hand</code>.</li>
+</ul>
+
+<p>The VMs and other programs outside the lock also run on this server, and their files may be indistinguishable from this run’s caches. So the script deletes only what it can be sure of and leaves the rest for a person to look at. The end of the output carries one line with the free space left on the home directory’s disk, so the state after cleanup can be checked right away.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>When several jobs share one GPU server, what mattered most was which numbers decide “may this start now”. These are the rules this server settled on.</p>
+
+<div class="info-box info-box-success-not-check">
+  <strong>What this server settled on</strong>
+  <ul>
+    <li>Runs go one at a time through a single <code>mkdir</code> lock, and hours-long training uses the same lock. The release trap is set only after the lock is taken.</li>
+    <li>The lock names its owner. It is reclaimed automatically only when the owner has ended, the GPU is idle and 15 minutes have passed, or when the lock was created before the last boot.</li>
+    <li>Swap is read as swap-out over 1 second, not as usage. Swap full of old pages says nothing about pressure right now.</li>
+    <li>Memory pressure is read from PSI <code>full avg10</code>, and a run starts only when it is under 10.</li>
+    <li>Free memory counts as enough only when 20% of <code>MemTotal</code> remains after subtracting this run's anonymous memory peak from <code>MemAvailable</code>. Page cache is left out of the run's share, and caches are never emptied to meet the condition.</li>
+    <li>The peak is recorded by reading the scope's <code>memory.stat</code> <code>anon</code> every 0.5 seconds, and the maximum of the last five decides the next run.</li>
+    <li>Runs are launched with <code>systemd-run --user --scope</code> under <code>MemoryMax=16G</code>, <code>MemorySwapMax=0</code> and <code>nice -n 10</code>, so an overflowing run ends inside its own scope without touching the VMs.</li>
+    <li>A wait longer than 60 seconds stops with <code>EXIT_ASK</code> (4) and asks a person, along with who is holding the server.</li>
+    <li>Cleanup happens while the lock is still held, and deletes only the files this run created, picked by birth time.</li>
+  </ul>
+</div>
+
+<p>In the end, what kept the jobs sharing this server from pushing each other out was not watching more numbers, but deciding what goes into each number and what stays out.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+
+<ul>
+  <li><a href="https://man7.org/linux/man-pages/man5/systemd.resource-control.5.html">systemd.resource-control(5) - man7.org</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man1/systemd-run.1.html">systemd-run(1) - man7.org</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man5/systemd.scope.5.html">systemd.scope(5) - man7.org</a></li>
+  <li><a href="https://docs.kernel.org/accounting/psi.html">PSI - Pressure Stall Information - The Linux Kernel documentation</a></li>
+  <li><a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">Control Group v2 - The Linux Kernel documentation</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man5/proc_meminfo.5.html">proc_meminfo(5) - man7.org</a></li>
+  <li><a href="https://docs.kernel.org/filesystems/proc.html">The /proc Filesystem - The Linux Kernel documentation</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man1/stat.1.html">stat(1) - man7.org</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man1/nice.1.html">nice(1) - man7.org</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man7/sched.7.html">sched(7) - man7.org</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man2/mkdir.2.html">mkdir(2) - man7.org</a></li>
+  <li><a href="/category/linux/linux-swap-memory/">Linux Swap Memory Complete Guide: Understanding Virtual Memory</a></li>
+  <li><a href="/category/cs/os-cache-disk/">OS Cache and Disk I/O - MySQL and Redis Performance Analysis</a></li>
+  <li><a href="/category/cs/context-switching/">Context Switch Deep Dive - The Hidden Performance Cost in Container Environments</a></li>
+  <li><a href="/category/development/macos-memory-pressure-chrome-memory-saver/">macOS Memory Pressure and Swap: What to Read, and Chrome Memory Saver</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/linux/linux-kernel-parameters/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767843708/linux-kernel-sysctl-1_xoknwx.png" alt="Linux Kernel Parameters (sysctl) Guide">
+                                    
+                                    <h3>Linux Kernel Parameters (sysctl) Guide</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/troubleshooting/gitlab-vm-nbd-recovery/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1754460145/gitlab-recovery_q9gwuz.png" alt="GitLab VM Disaster Recovery: Service Restoration with NBD Mount and Backup Restore">
+                                    
+                                    <h3>GitLab VM Disaster Recovery: Service Restoration with NBD Mount and Backup Restore</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/cs/resolving-git-pull-conflicts-with-git-stash/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1773120539/git-stash-1_dn5cju.png" alt="Resolving Git Pull Conflicts with Git Stash">
+                                    
+                                    <h3>Resolving Git Pull Conflicts with Git Stash</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="35">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/kubernetes/k8s-network-traffic/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1737342408/kubernetes-network-flow_urqjgq.png" alt="Kubernetes Network Traffic Flow">
+                
+            </div>
+            <h3 class="title">Kubernetes Network Traffic Flow</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;My own RTX 3060 server runs AI song generation, hours-long RVC voice training and resident VMs. Serialize runs with an mkdir lock, start a run only when the swap-out, PSI full avg10 and MemAvailable checks pass, cap each run in a systemd-run scope, and clean up only what it created.&quot;%20https://somaz.blog/category/linux/linux-gpu-server-shared-jobs/%20via%20&#64;&hashtags=systemd-run,cgroup-v2,memory-pressure,psi,gpu,linux,systemd,resource-management,swap,oom-killer,nvidia,system-administration"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/linux/linux-gpu-server-shared-jobs/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/linux/linux-gpu-server-shared-jobs/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "One GPU Server, Several Jobs: Start Conditions and Memory Limits",
+            "alternativeHeadline": "Deciding when a run may start and who pays when it outgrows its estimate: an mkdir lock, swap-out and PSI checks, per-run memory peaks, and a MemoryMax scope that keeps the VMs out of swap",
+            "description": "My own RTX 3060 server runs AI song generation, hours-long RVC voice training and resident VMs. Serialize runs with an mkdir lock, start a run only when the swap-out, PSI full avg10 and MemAvailable checks pass, cap each run in a systemd-run scope, and clean up only what it created.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1795594154/linux-gpu-server-shared-jobs-sketch_riqk9p.png",
+            "url": "https://somaz.blog/category/linux/linux-gpu-server-shared-jobs/",
+            "mainEntityOfPage": "https://somaz.blog/category/linux/linux-gpu-server-shared-jobs/",
+            "articleBody": "Overview My own GPU server, a single RTX 3060 with 12 GB, carries three jobs of very different kinds. Generating a song for a video with AI finishes in a few minutes, while training a voice model (RVC) holds the GPU for hours. And the server has always had VMs resident on it. There is one GPU, and the RAM is shared with the VMs, so starting runs blindly means they push each other’s memory out or drive the VMs into swap. This post is not about installation or usage. It works through two decisions: may this run start now, and who pays when a run that has started grows beyond its estimate. In order, it covers serializing runs with an mkdir lock and reclaiming a lock a dead run left behind, the values that go into the start conditions and the ones deliberately left out (swap usage and page cache), recording each run’s memory peak for the next decision, the systemd-run scope that confines a run, the rule for asking the user again during a long wait, and the cleanup script that removes only the files a run created. The concept of swap is covered in Linux Swap Memory Complete Guide, and reading memory pressure on macOS in macOS Memory Pressure and Swap. This post looks only at how a Linux server turns those values into a decision. 1. Three Jobs Sharing One Server Run Time and Memory per Job These are the jobs that share the server. Job One run The memory concern AI song generation (ACE-Step XL, HeartMuLa) Usually 3-10 minutes The anonymous memory peak differs widely by model Voice model training and conversion (RVC, Applio) Hours for training Training holds the GPU and the server for a long time The VMs that were already on the server Resident Only about 10 GB of headroom is usually left below the 80% line Song generation and voice training would have to share one 12 GB GPU, so they never run at the same time. The VMs hold most of the RAM at all times, so a new run that takes more RAM can push the VMs out to swap. Five Rules for Running So I set these rules for the runs, in this order. The run rules Only one GPU job runs at a time. Check the server's state before starting, and start only when this run has room. Run each job in a box with a memory cap, so that when it overflows, the run dies instead of the VMs. When a wait gets long, ask a person instead of waiting silently. When finished, clean up only what that run created. Sections 2 through 7 below follow this order. 2. Blocking Concurrent Runs with an mkdir Lock Why One Lock Directory Is Enough The lock between GPU jobs is a single directory, ~/.ace-step/.lock. mkdir fails with EEXIST when the path already exists, so checking that the lock is free and taking it happen in one call. If two runs try at the same moment, only one of them succeeds in creating the directory. There is no lock daemon and no file content to parse, and shell scripts and Python can share the same lock. Song generation takes the lock like this just before the remote run. At the moment it takes the lock it also reads the start time from the server’s clock, which the cleanup script in section 7 uses to pick out the files this run created. ssh &lt;host&gt; \"mkdir .ace-step/.lock &amp;&amp; echo '&lt;job&gt; &lt;host&gt; &lt;pid&gt; &lt;scope&gt;' &gt; .ace-step/.lock/owner &amp;&amp; date +%s\" The owner file inside the lock directory holds one line saying who took the lock. That note is used when reclaiming a leftover lock and when releasing the lock. If the command fails, another run holds the lock, and this run does not start. How the Training Script Waits for and Releases the Lock The voice training script (train.sh) and the script that converts the same takes with several voice models to compare them (compare.sh) use the same directory as their lock. Before its start time (19:00 KST by default), training waits; after that it tries the lock every 30 seconds. Training waits up to 4 hours, comparison conversion up to 1 hour. At first each script carried its own waiting code; on 2026-12-11 I moved it into shared functions. Reduced to their core, they look like this: lock=$HOME/.ace-step/.lock gpu_lock_take() { # &lt;name&gt; &lt;max wait in minutes&gt; local deadline=$(($(date +%s) + $2 * 60)) while :; do bash \"$HOME/.ace-step/tools/lock_reclaim.sh\" || true # reclaim a dead run's lock mkdir \"$lock\" 2&gt;/dev/null &amp;&amp; break [ \"$(date +%s)\" -lt \"$deadline\" ] || { echo \"LOCK-TIMEOUT\"; return 75; } sleep 30 done started=$(date +%s) note=\"$1 $(hostname) $$ -\" echo \"$note\" &gt; \"$lock/owner\" } gpu_lock_release() { bash \"$HOME/.ace-step/tools/server_cleanup.sh\" \"$started\" || true # A lock another run has taken in the meantime is left alone [ \"$(cat \"$lock/owner\" 2&gt;/dev/null)\" = \"$note\" ] || return 0 rm -f \"$lock/owner\"; rmdir \"$lock\" } gpu_lock_take myvoice-train 240 || exit $? release() { rm -rf \"$scratch\" # Stop every scope this run started, then release the lock for s in preprocess extract train index; do systemctl --user stop \"myvoice-$s-$started.scope\" 2&gt;/dev/null || true done gpu_lock_release } trap release EXIT trap release EXIT is set only after the lock is taken, because an exit path that never took the lock must not delete another run’s lock. Once the lock is held, the EXIT trap runs the scratch cleanup, the scope stop, the cleanup script and the lock release in turn, whether training fails or stops midway. There is no separate TERM trap. With only an EXIT trap, bash runs it as soon as SIGTERM arrives, but adding trap 'exit 143' TERM makes bash wait for the running command to finish first. I sent SIGTERM after 1 second to a script running sleep 6: cleanup started at 1 second without the TERM trap and at 6 seconds with it (bash 3.2 and 5.3). Reclaiming a Lock Left by kill -9 SIGKILL skips even the EXIT trap. On 2026-11-26 a killed song generation run left its lock behind, and voice training could not start for an hour. So lock_reclaim.sh now runs before every attempt to take the lock. It removes the lock only when all of these hold: The run named in owner has ended. A job started on the server is checked by its pid and scope; song generation, started over ssh from another computer, is checked by its scope. No process is using the GPU. The owner file has not been updated for more than 15 minutes. A lock without an owner file, or one whose owner cannot be checked, is left for a person to look at. Removing a live run’s lock would put two runs on the GPU at once, while a leftover lock only costs waiting or a manual delete. Checking the owner by pid leaves one gap. I have not hit it; I found it while rereading the code. If another process has the same pid after a reboot, the check takes the finished run for a live one and leaves its lock in place. No lock is removed by mistake, but the next run waits needlessly. So a user timer that runs after boot compares the modification times of the lock directory and owner with the boot time (btime in /proc/stat) and removes a lock created before the boot. Checking GPU Use Outside the Lock The lock is only an agreement among these jobs. A process might use the GPU without going through it, so the start conditions also include the GPU state as nvidia-smi reports it. If any process is computing on the GPU, or GPU memory use is above 1024 MiB, the GPU counts as busy. 3. What Goes into the Start Conditions and What Stays Out Five Conditions and Where They Are Read Even with the lock and the GPU free, a run does not start right away. The server-side start conditions set on 2026-11-24 are below, and if any one of them fails, the run does not start. Condition Threshold Read from Lock and GPU No other run holds the lock or the GPU ~/.ace-step/.lock, nvidia-smi CPU Under 80% busy /proc/stat, read twice 1 second apart Swap Zero swap-out over 1 second The increase of pswpout in /proc/vmstat Memory pressure PSI full avg10 under 10 /proc/pressure/memory Free memory MemAvailable - this run's anonymous memory peak ≥ 20% of MemTotal /proc/meminfo Some values were deliberately left out of the conditions: swap usage, page cache, and the 16 GB memory cap from section 5. The reasons follow one at a time below. The state is read on the server in a single shell call. Trimmed from the actual script to the parts that matter: o=$(awk '$1==\"pswpout\"{print $2}' /proc/vmstat) read -r _ a b c d e f g h _ &lt; /proc/stat; sleep 1; read -r _ A B C D E F G H _ &lt; /proc/stat t=$((A+B+C+D+E+F+G+H-a-b-c-d-e-f-g-h)); i=$((D+E-d-e)); echo cpu_busy=$((100*(t-i)/t)) echo swap_out=$(( $(awk '$1==\"pswpout\"{print $2}' /proc/vmstat) - o )) awk '/MemTotal/{m=$2} /MemAvailable/{v=$2} END{printf \"free_gb=%.1f\\nmem_total_gb=%.1f\\n\", v/1048576, m/1048576}' /proc/meminfo awk '$1==\"full\"{split($2,x,\"=\"); print \"psi_full_avg10=\" x[2]}' /proc/pressure/memory echo gpu_used_mib=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1) echo gpu_apps=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | grep -c .) CPU is computed by reading the cumulative ticks in /proc/stat twice, 1 second apart, and taking the share of the added ticks that is neither idle nor iowait. For swap, the only question is how many pages pswpout grew by in that same second. Swap-Out Instead of Swap Usage Swap on this server is always full of old pages. VM memory that has not been touched for a while has been moved out to swap, and nothing is moving right now. With swap usage as a condition, the server would always count as busy. What matters is RAM running short right now, with pages being written out to disk. So swap is judged by the number of pages swapped out in 1 second rather than by usage, and a run does not start when that number is above zero. Swap that is full and swap that is growing have to be read separately. That holds on macOS as well. Memory Pressure from PSI full avg10 PSI (Pressure Stall Information) is the share of time that tasks were stalled for lack of a resource. /proc/pressure/memory has two lines: some avg10=0.00 avg60=0.00 avg300=0.00 total=0 full avg10=0.00 avg60=0.00 avg300=0.00 total=0 Per the kernel documentation, some is the share of time in which at least some tasks were stalled on memory, and full is the share of time in which all non-idle tasks were stalled at once. A rising full means time in which nothing gets done even with CPU available, and the kernel documentation treats a workload that stays in this state as thrashing. avg10 is the value over the last 10 seconds. The start condition is full avg10 under PSI_FULL_LIMIT (10). Unlike swap usage, which reflects the past, it shows whether tasks actually stalled in the last 10 seconds, so it answers “is memory tight right now” most directly. Free Memory from MemAvailable The free memory condition is this expression: MemAvailable - this run's anonymous memory peak &gt;= MemTotal x 0.2 MemAvailable is an estimate of how much memory can be given to a new program without swapping. According to the kernel documentation, it is computed from MemFree taking into account reclaimable slab and the file LRU lists, that is, the page cache. The condition means that 20% of the server’s total memory must remain after this run starts; put the other way, the VMs and this run together must not cross the 80% line. The Python side of the decision is these few lines: keep = state[\"mem_total_gb\"] * (100 - LIMIT) / 100 # LIMIT = 80, 20% of MemTotal if state[\"free_gb\"] - anon_gb &lt; keep: # free_gb = MemAvailable found.append(f\"{state['free_gb']} GB available; the run's {anon_gb:g} GB would leave less than \" f\"{keep:.1f} GB ({100 - LIMIT}%) free\") if state.get(\"swap_out\", 0) &gt; 0: found.append(f\"swapping out ({state['swap_out']:.0f} pages in 1 s)\") if state.get(\"psi_full_avg10\", 0) &gt;= PSI_FULL_LIMIT: found.append(f\"memory pressure: PSI full avg10 {state['psi_full_avg10']:g} (limit {PSI_FULL_LIMIT:g})\") The run starts only when found is empty. Each failed condition is kept as a sentence and shown to the user in section 6. Leaving Page Cache Out, and No drop_caches Reading model files during a run grows the page cache. But page cache is space the kernel reclaims when memory is needed, and MemAvailable already accounts for that. The measurement taken on 2026-11-24 reached the same conclusion: the page cache a run creates is reclaimable. So the amount charged to this run is only its anonymous memory peak, without page cache. Checking the page cache itself is covered under “Page Cache Management in Linux” in OS Cache and Disk I/O. No drop_caches to pass the check For the same reason, a second rule came with it: never empty the caches to make the conditions pass. drop_caches empties the clean page cache of the whole server. But MemAvailable already counts that cache as reclaimable, so emptying it barely raises the value the condition reads. What it does do is wipe the cache that other work on the server, the VMs included, was using. 4. Recording Each Run’s Memory Peak The Estimate Used Without a Record The “anonymous memory peak of this run” in the start condition differs by model. It starts from an estimate, and every run records its actual peak so the next run uses that value instead. Model Value used without a record (RUN_ANON_GB) ACE-Step XL 12 GB HeartMuLa 3 GB Song generation + voice conversion The larger of the two (voice conversion assumed at 6 GB) The XL peak is about four times HeartMuLa’s. With the VMs’ share taken out, about 10 GB of headroom is usually left below the 80% line, so XL runs end up waiting for room more often than HeartMuLa runs. Sampling the Scope’s anon Every 0.5 Seconds The peak is measured directly in the cgroup of the scope the run is placed in (section 5). A small shell wrapper around the run command finds its own cgroup path and, in the background, reads the anon value of memory.stat every 0.5 seconds, writing the largest value seen to a file. cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup) (peak=0; while sleep 0.5; do a=$(awk '$1==\"anon\"{print $2}' \"$cg/memory.stat\"); if [ \"${a:-0}\" -gt \"$peak\" ]; then peak=$a; echo \"$peak\" &gt; \"$0\"; fi; done) &amp; sampler=$! \"$@\"; rc=$? kill \"$sampler\" 2&gt;/dev/null; exit \"$rc\" On cgroup v2, /proc/self/cgroup is a single line, 0::&lt;path&gt;, so the third field is the path under /sys/fs/cgroup. It reads anon from memory.stat rather than memory.current for the same reason as in section 3: memory.current includes page cache, while anon counts only memory obtained through brk() or anonymous mmap(). In this scope, where swap is blocked, that is the share that cannot be reclaimed. The run command’s exit code is returned unchanged, so the wrapper never turns a failure into a success. With a 0.5-second interval, a spike shorter than that can be missed. Using the Maximum of the Last Five When a run ends, its peak is converted from bytes to GB and appended to that model’s list, and only the last KEEP_PEAKS (5) are kept. The next run uses the maximum of that list as its peak. peaks[turn] = [*peaks.get(turn, []), gb][-KEEP_PEAKS:] # record: keep the last 5 only ... if peaks: return max(peaks) # decide: the maximum of the last 5 return RUN_ANON_GB[engine] # no record: the estimate It uses the maximum rather than the average because the value is a floor: at least this much room has to be there. Keeping only five stops an old value from deciding runs after the model or its settings change. The gap between estimate and measurement is large, too. Voice conversion is assumed at 6 GB when there is no record, but on 2026-11-25 a HeartMuLa run that made two takes and converted them peaked at 3.3 GB. Once a single measurement is recorded, the measured value replaces the estimate. 5. Confining Each Run in a systemd-run Scope The Command A run that passes the start conditions is launched with this command. The peak-sampling shell from section 4 runs inside it. systemd-run --user --scope --quiet --unit=acestep-song-&lt;run-id&gt; \\ -p MemoryMax=16G -p MemorySwapMax=0 \\ nice -n 10 bash -c \"$ANON_SAMPLER\" &lt;peak-file&gt; &lt;engine command...&gt; Voice training and comparison conversion also run each stage in a scope with the same options. Only the scope name differs, in the form myvoice-&lt;stage&gt;-&lt;start time&gt;, and section 6 uses that prefix to tell who is holding the server. What Each Option Does and Why Option What it does Why it was chosen --user --scope Creates a transient scope in the calling user's service manager; systemd-run is the command's direct parent and runs it synchronously The result can be awaited directly, and the processes are bound to that scope's cgroup --unit= Sets the scope name explicitly Naming it after the run type and time makes the scope easy to find and stop later -p MemoryMax=16G Maps to cgroup v2 memory.max. If usage cannot be brought back under the cap, the OOM killer acts inside that scope An overflowing run ends inside its own box instead of taking memory from the VMs -p MemorySwapMax=0 Maps to cgroup v2 memory.swap.max. At 0, this cgroup's anonymous memory never goes out to swap at all Prevents a run from holding on through swap while pushing the VMs into swap too nice -n 10 Raises the niceness by 10, lowering CPU priority (-20 is the highest, 19 the lowest) The run yields when the CPU is shared The intent behind MemorySwapMax=0 is spelled out in the code comment: better that a run dies inside its own scope than pushes the VMs into swap. How nice affects CPU priority is covered in the nice, cpuset and taskset parts of Context Switch Deep Dive. Note that under group scheduling, nice is compared only among threads in the same cgroup, so the share split with the VMs, which sit in a different cgroup, is set by the cgroups’ CPU weight. For a memory cap to apply to a --user scope, the memory controller must be delegated to the user service manager (user@&lt;uid&gt;.service). On a new server, check it once: cat /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers No memory controller, no cap If memory is missing from the output, the MemoryMax given to a --user scope is not applied. The default user@.service shipped with systemd hands over the memory controller with Delegate=pids memory cpu, so if it is missing, check the distribution's unit file or its drop-in settings. Why the 16 GB Cap Differs from the Start Condition The cap is 16 GB, yet the start condition checks for 12 GB or 3 GB of room. The two values measure different things. memory.max is a cap on the cgroup’s usage including page cache, and when usage reaches it, the kernel reclaims that cgroup’s memory before calling the OOM killer. In this scope, where swap is blocked, what can be reclaimed is mainly page cache. So part of the 16 GB box is cache that can be emptied at any time, and what actually competes with other work is the anonymous memory. On top of that, with the VMs’ share taken out, about 10 GB of headroom is left below the 80% line, so demanding a full 16 GB free at start would mean a run on this server normally never finds room to start. 16 GB is the per-run share listed in the tool’s README under server requirements (an NVIDIA GPU with 12 GB or more, and 16 GB of RAM per run). An OOM kill does not mean that raising MemoryMax will help, though. Some programs read the cgroup’s memory.max themselves and use more memory to match it. ComfyUI (v0.48.0), which generates video clips on the same server and is not one of the three jobs above, did exactly that. It keeps model weights in RAM until only about 2 GB is left below the cap, and that memory is anonymous, which the kernel cannot reclaim in this scope because swap is blocked. When I raised the cap from 16 GB to 20 GB, the anonymous memory, sampled every 3 seconds, rose with it from 13.9 GB to 17.7-17.9 GB. The room left for the final VAE decode did not grow from about 2 GB. At 16 GB, 18 of 274 clips failed with an OOM kill; at 20 GB, all 51 did, so I put the cap back to 16 GB. After changing the cap, test it first with one run from start to finish. Exit Code 137 When the cap is hit and the OOM killer kills the run, the shell usually returns 137 (128 + 9), which corresponds to SIGKILL (9). But a SIGKILL unrelated to OOM also yields 137. And systemd’s default OOMPolicy=stop cleans up the remaining processes of a scope in which an OOM kill happened, so if the wrapper shell receives SIGTERM before it returns the exit code, 143 can show up instead. When the remote command ends with a nonzero value, the song generation code shows the exit code unchanged and adds the note that 137 means the run hit MemoryMax=16G. To be certain, look for the OOM killer record in journalctl --user -u &lt;scope name&gt;. Even when an OOM kill happens, the overflow does not spread to the VMs; what failed is this one run. 6. Stopping a Long Wait to Ask the User Rechecking Every 30 Seconds with –wait When the server is busy, the default is to refuse to start. With --wait &lt;minutes&gt;, it rechecks the start conditions every WAIT_POLL_SECONDS (30 seconds) instead of refusing. If the conditions pass but another run takes the lock first in the meantime, it waits the same way. The problem is how long the wait can get. If song generation holds the lock, it is a matter of minutes; if voice training holds it, hours. The session that called the run keeps waiting without knowing which of the two it is. Stopping After 60 Seconds with Exit Code 4 On 2026-11-24 I set the rule that no wait continues silently past ASK_AFTER_SECONDS (60 seconds). After 60 seconds the run ends with EXIT_ASK (4), even if time given to --wait remains. WAIT_POLL_SECONDS = 30 ASK_AFTER_SECONDS = 60 EXIT_ASK = 4 ... if time.monotonic() - started &gt;= ASK_AFTER_SECONDS: raise StillWaiting(f\"waited {time.monotonic() - started:.0f} s for {args.host}\\n\" + why_busy(args.host, local, found), \"run the same command again to keep waiting\") flowchart TD A[\"Check the start conditions\"] --&gt; B{\"Busy, or another run took the lock?\"} B --&gt;|No| C[\"Start the run\"] B --&gt;|\"Yes, no wait option\"| D[\"Refuse to start\"] B --&gt;|\"Yes, wait option given\"| E{\"Waited 60 s?\"} E --&gt;|No| F[\"Sleep 30 s\"] F --&gt; A E --&gt;|Yes| G[\"Exit with EXIT_ASK (4)\"] G --&gt; H[\"Calling session explains the wait and asks the user\"] H --&gt;|Keep waiting| I[\"Run the same command again\"] I --&gt; A The wait path: polling every 30 seconds, and no wait running silently past 60 seconds A separate exit code lets the caller tell “failed” apart from “needs to ask”. On 4, the calling session explains to the user why it is waiting and asks whether to keep waiting. The exception is a run the user has booked a time for: with --reserve-until HH:MM, it waits until that time without asking. Printing Who Holds the Server When it stops, it prints the failed conditions together with who holds the server. On the server it reads the lock directory’s modification time, the owner note and the list of running user scopes. echo lock=$(stat -c %Y .ace-step/.lock 2&gt;/dev/null); echo now=$(date +%s) echo owner=$(tr ' ' , &lt; .ace-step/.lock/owner 2&gt;/dev/null) systemctl --user list-units --type=scope --state=running --no-legend --plain | awk '{print \"unit=\" $1}' The lock’s age in minutes comes from now - lock, and the scope name’s prefix tells the kind of job. Scope prefix Note added to the output acestep-song- Song generation, usually 3-10 minutes myvoice- Voice training or conversion, can hold the server for hours If no lock is held and neither kind of scope is present, it prints that no run of these jobs is visible, so a process outside the lock may be using the GPU. If only the lock is held with no scope, the owner note still tells which job took the lock and from which computer. Seeing which job has held the lock and for how many minutes, the user can judge whether the wait is worth it. If song generation holds it, wait a little longer; if training holds it, run elsewhere or put it off. 7. Cleaning Up Only What This Run Created Cleaning Up While Still Holding the Lock The remote run of song generation cleans up in finally in this order, whether it succeeds or fails. finally: try: ssh(host, f\"systemctl --user stop {unit}.scope 2&gt;/dev/null; touch {lock}/owner 2&gt;/dev/null; true\", check=False) kept = fetch_and_clean(host, remote_dir, unit, args.out) finally: cleaned = ssh(host, release_lock_script(note, scratch, started), check=False).strip() On the server, release_lock_script runs these commands: rm -rf &lt;scratch&gt; if [ \"$(cat .ace-step/.lock/owner 2&gt;/dev/null)\" = \"&lt;this run's owner note&gt;\" ]; then bash .ace-step/tools/server_cleanup.sh &lt;start time&gt; rm -f .ace-step/.lock/owner; rmdir .ace-step/.lock fi Stop the scope. If it has already ended, nothing happens. The owner file’s modification time is refreshed too, so the lock is not reclaimed while the results are being fetched. Fetch the result files. The run directory on the server is deleted only when every file has arrived intact and the scope is no longer running. Delete the run’s scratch directory. Only if the lock still belongs to this run, run server_cleanup.sh &lt;start time&gt; and release the lock. The order matters: cleaning up while still holding the lock means caches the next run created are never mistaken for this run’s and deleted. The voice training script’s release trap follows the same order. Deleting by Birth Time server_cleanup.sh first empties scratch/ in the two install directories and prunes the uv cache. These two are deleted regardless of birth time: scratch/ is used only by the run holding the lock, and the uv cache is hard-linked by the venvs, so deleting it breaks nothing. Then it checks, one by one, the caches that torch, triton, CUDA and Hugging Face leave in their default locations during a run, and a list of temporary directories in /tmp. It deletes a path only when both of these hold: The file is owned by my account. Its birth time (stat -c %W) is at or after this run’s start time. for path in \"${known[@]}\"; do [ -e \"$path\" ] &amp;&amp; [ \"$(stat -c %u \"$path\")\" = \"$(id -u)\" ] || continue # Birth time, not mtime: a cache dir that predates the run gets a new mtime when the run writes into it. born=$(stat -c %W \"$path\" 2&gt;/dev/null) case $born in ''|*[!0-9]*) born=0 ;; esac if [ \"$born\" -ge \"$start\" ]; then rm -rf \"$path\" &amp;&amp; echo \"removed $path\" elif [ -n \"$(find \"$path\" -maxdepth 0 -newermt \"@$start\" 2&gt;/dev/null)\" ]; then echo \"kept $path: changed during the run but not created by it (or birth time unknown)\" fi done The comment explains why birth time is used instead of modification time (mtime). A cache directory that existed before the run gets a new modification time when the run writes into it, so judging by mtime would delete directories that were already there. stat’s %W returns 0 when the birth time is unknown, so such files are left in place. The start time is the value read from the server’s clock when the lock was taken in section 2, so a clock difference between the calling computer and the server cannot creep in either. Paths That Are Reported, Not Deleted The cleanup script only prints, without deleting, in these cases: A path that changed during the run but was not created by it: reported as kept .... Files owned by my account outside the cleanup list that appeared or changed after the start time (by find -newermt, which goes by modification time), under /tmp, /var/tmp, /dev/shm and ~/.cache, up to 20 of them: reported as left in place, check by hand. The VMs and other programs outside the lock also run on this server, and their files may be indistinguishable from this run’s caches. So the script deletes only what it can be sure of and leaves the rest for a person to look at. The end of the output carries one line with the free space left on the home directory’s disk, so the state after cleanup can be checked right away. Conclusion When several jobs share one GPU server, what mattered most was which numbers decide “may this start now”. These are the rules this server settled on. What this server settled on Runs go one at a time through a single mkdir lock, and hours-long training uses the same lock. The release trap is set only after the lock is taken. The lock names its owner. It is reclaimed automatically only when the owner has ended, the GPU is idle and 15 minutes have passed, or when the lock was created before the last boot. Swap is read as swap-out over 1 second, not as usage. Swap full of old pages says nothing about pressure right now. Memory pressure is read from PSI full avg10, and a run starts only when it is under 10. Free memory counts as enough only when 20% of MemTotal remains after subtracting this run's anonymous memory peak from MemAvailable. Page cache is left out of the run's share, and caches are never emptied to meet the condition. The peak is recorded by reading the scope's memory.stat anon every 0.5 seconds, and the maximum of the last five decides the next run. Runs are launched with systemd-run --user --scope under MemoryMax=16G, MemorySwapMax=0 and nice -n 10, so an overflowing run ends inside its own scope without touching the VMs. A wait longer than 60 seconds stops with EXIT_ASK (4) and asks a person, along with who is holding the server. Cleanup happens while the lock is still held, and deletes only the files this run created, picked by birth time. In the end, what kept the jobs sharing this server from pushing each other out was not watching more numbers, but deciding what goes into each number and what stays out. References systemd.resource-control(5) - man7.org systemd-run(1) - man7.org systemd.scope(5) - man7.org PSI - Pressure Stall Information - The Linux Kernel documentation Control Group v2 - The Linux Kernel documentation proc_meminfo(5) - man7.org The /proc Filesystem - The Linux Kernel documentation stat(1) - man7.org nice(1) - man7.org sched(7) - man7.org mkdir(2) - man7.org Linux Swap Memory Complete Guide: Understanding Virtual Memory OS Cache and Disk I/O - MySQL and Redis Performance Analysis Context Switch Deep Dive - The Hidden Performance Cost in Container Environments macOS Memory Pressure and Swap: What to Read, and Chrome Memory Saver",
+            "wordCount": 6418,
+            "inLanguage": "en",
+            "datePublished": "2026-12-25T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Linux",
+            "keywords": ["systemd-run","cgroup-v2","memory-pressure","psi","gpu","linux","systemd","resource-management","swap","oom-killer","nvidia","system-administration"]
+        }
+        </script>
+    </body>
+</html>

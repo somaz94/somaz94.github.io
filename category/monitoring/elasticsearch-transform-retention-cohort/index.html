@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    
+
+    <title>Retention Cohorts from Event Logs with Elasticsearch Transform | somaz</title>
+    <meta name="description" content="Logs are stored per event, but retention counts users. How a 5-minute pivot Transform on an existing EFK stack builds one row per user for D+1 to D+30 cohort...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="elasticsearch-transform, retention, cohort-analysis, elasticsearch, kibana, esql, ilm, efk, observability, monitoring">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Retention Cohorts from Event Logs with Elasticsearch Transform | somaz">
+    <meta name="twitter:description" content="Logs are stored per event, but retention counts users. How a 5-minute pivot Transform on an existing EFK stack builds one row per user for D+1 to D+30 cohort...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795072333/elasticsearch-transform-retention-cohort-flow_n7rmwq.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/monitoring/elasticsearch-transform-retention-cohort/">
+    <meta property="og:title" content="Retention Cohorts from Event Logs with Elasticsearch Transform | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795072333/elasticsearch-transform-retention-cohort-flow_n7rmwq.png">
+    <meta property="og:description" content="Logs are stored per event, but retention counts users. How a 5-minute pivot Transform on an existing EFK stack builds one row per user for D+1 to D+30 cohort...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-18T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/monitoring/elasticsearch-transform-retention-cohort/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-18T00:00:00+00:00">
+                            
+
+
+December 18, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>30 min to read</span>
+                </p>
+                <h1 class="post-title">Retention Cohorts from Event Logs with Elasticsearch Transform</h1>
+                <p class="post-subtitle">Logs are stored per event; retention counts users. A pivot Transform bridges the two without touching the source indices or the ingest pipeline.</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1795072333/elasticsearch-transform-retention-cohort-flow_n7rmwq.png" alt="Retention Cohorts from Event Logs with Elasticsearch Transform" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<blockquote>
+  <p>The logs kept for tracing incidents also record when each user arrived and when they came back. So it seems the same logs could answer a retention question: of the users who arrived on a given day, how many are still around a few days later? The catch is that logs are stored per event, while retention counts users. Unless that gap is bridged, every dashboard load has to regroup all of the events by user. <br /><br />On a Fluent Bit, Elasticsearch and Kibana (EFK) stack that was already running, I ran an Elasticsearch Transform every 5 minutes to aggregate in-game events into one row per user, and made D+1 to D+30 retention and cohorts visible in Kibana without a separate SaaS. The source indices and the ingest pipeline stay as they are; one more, aggregated index sits beside them. <br /><br />This post lays out that design: the pivot Transform that builds one row per user, continuous mode on a 5-minute cycle and the logs that arrive late, how retention is computed in Kibana, the price paid in operation, and when to move to a dedicated analytics store. The EFK stack itself was covered in <a href="/category/monitoring/elk-to-efk-migration/">ELK to EFK Migration</a> and <a href="/category/monitoring/eck-operator-migration/">Migrating from EFK Stack to ECK Operator</a>, so installation is not repeated here. Every Transform definition, index and field name, and query below is an illustrative example, not the production configuration.</p>
+</blockquote>
+
+<p><br /></p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  flowchart LR
+      A["Event log indices (events-*)"] --&gt;|"pivot Transform every 5m"| B["One row per user (user-retention)"]
+      B --&gt; C["Kibana D+1 to D+30 cohort table"]
+  </div>
+</div>
+
+<p><br /></p>
+
+<h2 id="why-aggregate-per-user">Why Aggregate per User</h2>
+
+<h3 id="per-event-logs-vs-per-user-retention">Per-event logs vs. per-user retention</h3>
+
+<p>One document in a log index is one event. A user who connects dozens of times a day produces dozens of documents, and none of them says when that user first arrived. The first-visit date only exists once every document for that user has been gathered and the earliest timestamp picked out.</p>
+
+<p>Retention starts from that first-visit date. Users who first arrived on the same day form one cohort, and the share of that cohort that shows up again N days later is D+N retention. The denominator is the cohort’s size and the numerator is the number who came back. Either way, it counts users, not events.</p>
+
+<p><br /></p>
+
+<h3 id="computing-on-read-vs-aggregating-ahead">Computing on read vs. aggregating ahead</h3>
+
+<p>There are two ways to get per-user values: group the source events by user when the dashboard opens, or compute the per-user values in advance and write them to a separate index.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 24%;">Aspect</th>
+      <th style="width: 34%;">Compute on read</th>
+      <th style="width: 42%;">Pre-aggregate with a Transform</th>
+    </tr>
+    <tr>
+      <td><strong>What is read</strong></td>
+      <td>Every source event</td>
+      <td>The one-row-per-user index</td>
+    </tr>
+    <tr>
+      <td><strong>When the cost is paid</strong></td>
+      <td>Every time a dashboard opens</td>
+      <td>Every Transform cycle, for changed users only</td>
+    </tr>
+    <tr>
+      <td><strong>Freshness</strong></td>
+      <td>Same as the source</td>
+      <td>Behind by the cycle and the delay</td>
+    </tr>
+    <tr>
+      <td><strong>Changing the aggregation</strong></td>
+      <td>Edit the query</td>
+      <td>Redefine the Transform and rebuild past rows</td>
+    </tr>
+    <tr>
+      <td><strong>Storage</strong></td>
+      <td>Source only</td>
+      <td>Source and aggregate both</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Computing on read lets you change the criteria at any time, but the cost of opening a dashboard grows as events pile up, and as more people look, the cluster that also serves incident searches carries that load. A Transform moves that cost into a periodic batch.</p>
+
+<p><br /></p>
+
+<div class="quote-box">
+  <p>Pre-aggregating meant giving up freshness and flexibility. Results lag by the 5-minute cycle, and changing the aggregation means rebuilding the rows already made.</p>
+  <p>Retention is counted from D+1, so minute-level freshness did not seem necessary.</p>
+</div>
+
+<p><br /></p>
+
+<h2 id="a-pivot-transform-that-builds-one-row-per-user">A Pivot Transform That Builds One Row per User</h2>
+
+<h3 id="two-modes-pivot-and-latest">Two modes: pivot and latest</h3>
+
+<p>Transforms come in two kinds, pivot and latest. <code class="language-plaintext highlighter-rouge">latest</code> copies the most recent document for each key as it is; <code class="language-plaintext highlighter-rouge">pivot</code> aggregates the documents grouped by <code class="language-plaintext highlighter-rouge">group_by</code> and merges them into one document per entity. The Create transform API documentation explains that the document IDs in the destination index are built from a hash of the entity, so each entity gets one row.</p>
+
+<p>What matters is that pivot merges many documents into one rather than picking fields to copy. Copying a subset of fields keeps the document count the same, so reading gets no cheaper. In pivot, every value comes from an aggregation such as <code class="language-plaintext highlighter-rouge">min</code>, <code class="language-plaintext highlighter-rouge">max</code> or <code class="language-plaintext highlighter-rouge">cardinality</code>. The aggregations the official documentation lists as supported include those three plus <code class="language-plaintext highlighter-rouge">value_count</code>, <code class="language-plaintext highlighter-rouge">filter</code>, <code class="language-plaintext highlighter-rouge">terms</code>, <code class="language-plaintext highlighter-rouge">top_metrics</code>, <code class="language-plaintext highlighter-rouge">scripted_metric</code> and others, and <code class="language-plaintext highlighter-rouge">group_by</code> can use <code class="language-plaintext highlighter-rouge">terms</code>, <code class="language-plaintext highlighter-rouge">histogram</code>, <code class="language-plaintext highlighter-rouge">date_histogram</code> and <code class="language-plaintext highlighter-rouge">geotile_grid</code>.</p>
+
+<p><br /></p>
+
+<h3 id="example-design-four-fields-retention-needs">Example design: four fields retention needs</h3>
+
+<p>As an example, assume the source index <code class="language-plaintext highlighter-rouge">events-*</code> has the fields <code class="language-plaintext highlighter-rouge">user_id</code>, <code class="language-plaintext highlighter-rouge">@timestamp</code> and <code class="language-plaintext highlighter-rouge">event.name</code>. Retention needs at least the four values below.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 20%;">Field</th>
+      <th style="width: 34%;">Aggregation</th>
+      <th style="width: 46%;">Used for</th>
+    </tr>
+    <tr>
+      <td><code>first_seen</code></td>
+      <td><code>min</code> of <code>@timestamp</code></td>
+      <td>The first-visit time that decides the cohort</td>
+    </tr>
+    <tr>
+      <td><code>last_seen</code></td>
+      <td><code>max</code> of <code>@timestamp</code></td>
+      <td>How many days later the user was still around</td>
+    </tr>
+    <tr>
+      <td><code>event_count</code></td>
+      <td><code>value_count</code> of <code>@timestamp</code></td>
+      <td>The event count, checked when looking for outliers</td>
+    </tr>
+    <tr>
+      <td><code>active_days</code></td>
+      <td><code>cardinality</code> of the days the user connected</td>
+      <td>Telling users who came for one day apart from users who kept coming</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<h3 id="why-create-the-destination-index-first">Why create the destination index first</h3>
+
+<p>If the destination index does not exist, a Transform creates it and infers the mapping from the source fields and the aggregations. The Limitations page, however, notes that a field produced by a script cannot have its mapping inferred, and dynamic mapping applies to it instead. An inferred mapping cannot be overridden by an index template, so the documentation recommends creating the index with the create index API before starting the Transform whenever you want a particular mapping. The Transforms at scale page adds that a destination index created by a Transform uses a single shard by default.</p>
+
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="err">PUT</span><span class="w"> </span><span class="err">user-retention-v</span><span class="mi">1</span><span class="w">
+</span><span class="p">{</span><span class="w">
+  </span><span class="nl">"mappings"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"user_id"</span><span class="p">:</span><span class="w">     </span><span class="p">{</span><span class="w"> </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"keyword"</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"first_seen"</span><span class="p">:</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"date"</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"last_seen"</span><span class="p">:</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"date"</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"event_count"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"long"</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"active_days"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"long"</span><span class="w"> </span><span class="p">}</span><span class="w">
+    </span><span class="p">}</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+
+</span><span class="err">POST</span><span class="w"> </span><span class="err">_aliases</span><span class="w">
+</span><span class="p">{</span><span class="w">
+  </span><span class="nl">"actions"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w">
+    </span><span class="p">{</span><span class="w"> </span><span class="nl">"add"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"index"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention-v1"</span><span class="p">,</span><span class="w"> </span><span class="nl">"alias"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w">
+  </span><span class="p">]</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+
+<p><br /></p>
+
+<p>Dashboards point at the alias <code class="language-plaintext highlighter-rouge">user-retention</code>, not at the index name. When a change in the aggregation means building the index again, only the alias has to move.</p>
+
+<p><br /></p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>Do not put ILM rollover on the destination index.</strong>
+  <ul>
+    <li>The Limitations page notes that after a rollover a Transform cannot delete the documents in the previous index, which can leave duplicate documents.</li>
+    <li>A one-row-per-user index is updated by overwriting its rows, so rollover has nothing to split.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h3 id="the-transform-definition">The Transform definition</h3>
+
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="err">PUT</span><span class="w"> </span><span class="err">_transform/user-retention-v</span><span class="mi">1</span><span class="w">
+</span><span class="p">{</span><span class="w">
+  </span><span class="nl">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"events to one row per user (example)"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"source"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"index"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"events-*"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"query"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"bool"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+        </span><span class="nl">"filter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w">
+          </span><span class="p">{</span><span class="w"> </span><span class="nl">"exists"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user_id"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w">
+          </span><span class="p">{</span><span class="w"> </span><span class="nl">"terms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"event.name"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"login"</span><span class="p">,</span><span class="w"> </span><span class="s2">"session_start"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w">
+        </span><span class="p">]</span><span class="w">
+      </span><span class="p">}</span><span class="w">
+    </span><span class="p">}</span><span class="w">
+  </span><span class="p">},</span><span class="w">
+  </span><span class="nl">"dest"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"index"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention-v1"</span><span class="w"> </span><span class="p">},</span><span class="w">
+  </span><span class="nl">"frequency"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5m"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"sync"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"time"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"@timestamp"</span><span class="p">,</span><span class="w"> </span><span class="nl">"delay"</span><span class="p">:</span><span class="w"> </span><span class="s2">"120s"</span><span class="w"> </span><span class="p">}</span><span class="w">
+  </span><span class="p">},</span><span class="w">
+  </span><span class="nl">"pivot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"group_by"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"user_id"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"terms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user_id"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w">
+    </span><span class="p">},</span><span class="w">
+    </span><span class="nl">"aggregations"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+      </span><span class="nl">"first_seen"</span><span class="p">:</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nl">"min"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"@timestamp"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"last_seen"</span><span class="p">:</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="nl">"max"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"@timestamp"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"event_count"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"value_count"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"@timestamp"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w">
+      </span><span class="nl">"active_days"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+        </span><span class="nl">"cardinality"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+          </span><span class="nl">"script"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+            </span><span class="nl">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"doc['@timestamp'].value.toLocalDate().toEpochDay()"</span><span class="w">
+          </span><span class="p">}</span><span class="w">
+        </span><span class="p">}</span><span class="w">
+      </span><span class="p">}</span><span class="w">
+    </span><span class="p">}</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+
+<p><br /></p>
+
+<p>The <code class="language-plaintext highlighter-rouge">event.name</code> condition in <code class="language-plaintext highlighter-rouge">source.query</code> is the definition of what counts as a visit. That definition lives inside the Transform, so changing it means going through the rebuild procedure covered further down. If <code class="language-plaintext highlighter-rouge">user_id</code> was dynamically mapped as both <code class="language-plaintext highlighter-rouge">text</code> and <code class="language-plaintext highlighter-rouge">keyword</code>, <code class="language-plaintext highlighter-rouge">terms</code> has to use <code class="language-plaintext highlighter-rouge">user_id.keyword</code>.</p>
+
+<p><code class="language-plaintext highlighter-rouge">active_days</code> turns <code class="language-plaintext highlighter-rouge">@timestamp</code> into a UTC day number and counts the distinct days. The Limitations page warns that scripts can slow a Transform down, so leave this value out unless you really need it. Keep in mind, too, that <code class="language-plaintext highlighter-rouge">cardinality</code> is an approximate aggregation.</p>
+
+<p><br /></p>
+
+<h3 id="preview-and-start">Preview and start</h3>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c"># Preview the result rows and the mapping that will be generated (up to 100)</span>
+GET _transform/user-retention-v1/_preview
+
+<span class="c"># Start</span>
+POST _transform/user-retention-v1/_start
+</code></pre></div></div>
+
+<p><br /></p>
+
+<p>The Preview transform API returns up to 100 results computed from all of the source’s current data, and shows the mapping and settings the destination index will get as <code class="language-plaintext highlighter-rouge">generated_dest_index</code>. This is the place to check, before starting, whether a mapping is being inferred differently from what you intended.</p>
+
+<p><br /></p>
+
+<h2 id="continuous-mode-every-5-minutes-and-late-logs">Continuous Mode Every 5 Minutes, and Late Logs</h2>
+
+<h3 id="frequency-and-checkpoints">frequency and checkpoints</h3>
+
+<p>A Transform with <code class="language-plaintext highlighter-rouge">sync</code> set runs in continuous mode. At every <code class="language-plaintext highlighter-rouge">frequency</code> interval it checks whether anything in the source has changed, and if something has, it creates a checkpoint. According to the Limitations page, <code class="language-plaintext highlighter-rouge">frequency</code> can be set anywhere from 1 second to 1 hour, and the default is 1 minute.</p>
+
+<p>The How checkpoints work page describes a single checkpoint in three steps. In this example the entity is a user:</p>
+
+<p><br /></p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  flowchart LR
+      T["Interval timer finds a change in the source"] --&gt; E["Find the users changed since the last checkpoint"]
+      E --&gt; U["Update only those users' rows in the destination index"]
+  </div>
+</div>
+
+<p><br /></p>
+
+<p>Only the rows of users who connected during those 5 minutes are recomputed, and the rows of users who did not connect stay as they are.</p>
+
+<p>A pivot Transform recomputes a changed user’s row from that user’s source documents and overwrites it. The Transforms at scale page uses a per-IP <code class="language-plaintext highlighter-rouge">bytes_sent</code> sum as its example: a search narrowed to the changed IPs recomputes the whole sum for each of those IPs. So the longer a user has been active, the more it costs to recompute that user’s row. The same page warns that this search can use a lot of resources when it spans many shards, and suggests putting a time range filter on the source query. In this design, though, a time range filter would drop the documents outside the range from <code class="language-plaintext highlighter-rouge">min</code>, and <code class="language-plaintext highlighter-rouge">first_seen</code> would move later, just as in the log retention problem covered below.</p>
+
+<p>The shorter the interval, the more often this recomputation runs, and the more it weighs on the search side. For a metric read in days, like retention, the interval only needs to be comfortably shorter than the metric’s time resolution. The 5-minute cycle was chosen on that basis.</p>
+
+<p><br /></p>
+
+<h3 id="synctimefield-and-delay">sync.time.field and delay</h3>
+
+<p><code class="language-plaintext highlighter-rouge">sync.time.field</code> is the time field used to find new documents. The How checkpoints work page strongly recommends an ingest timestamp field on the source. For data that follows ECS (Elastic Common Schema), that field is <code class="language-plaintext highlighter-rouge">event.ingested</code>. The same page suggests adding <code class="language-plaintext highlighter-rouge">_ingest.timestamp</code> with a <code class="language-plaintext highlighter-rouge">set</code> processor in an ingest pipeline where no such field exists.</p>
+
+<p>This design started from the premise of leaving the source indices and the ingest pipeline alone, and adding an ingest timestamp field would break that premise. When syncing on the event time, <code class="language-plaintext highlighter-rouge">@timestamp</code>, <code class="language-plaintext highlighter-rouge">delay</code> has to allow for transmission latency, as the Create transform API documentation describes. <code class="language-plaintext highlighter-rouge">delay</code> puts the end of the search window that much earlier than the current time, so that documents ingested a little late still arrive before a checkpoint processes their window. The <code class="language-plaintext highlighter-rouge">120s</code> in the example is illustrative; set the real value from the latency observed on the ingest path.</p>
+
+<p><br /></p>
+
+<h3 id="documents-that-arrive-later-than-the-delay">Documents that arrive later than the delay</h3>
+
+<p>Documents that arrive later than <code class="language-plaintext highlighter-rouge">delay</code> are a different matter. The Limitations page notes that in continuous mode, if recently indexed documents are not yet searchable when the Transform checks their time window, the corresponding entities are not updated. It says this is more likely when <code class="language-plaintext highlighter-rouge">sync.time.field</code> is an ingest timestamp and <code class="language-plaintext highlighter-rouge">delay</code> is zero or small, and that the checked windows move forward without overlapping. Checkpoints only advance along the time field, so a document whose <code class="language-plaintext highlighter-rouge">@timestamp</code> falls in a window that has already been processed is not picked up as a change.</p>
+
+<p>In retention data such documents are common. A client that buffers events while offline and sends them all later produces documents whose <code class="language-plaintext highlighter-rouge">@timestamp</code> points to the past. How those logs land in cohorts that have already gone by was something I had to think through while running it.</p>
+
+<p>A document that change detection missed is not ignored forever; it is aggregated the next time that user’s row is recomputed. If the user connects again later, the whole row is rebuilt from the source and the late document goes in with it. For a user who does not connect again, the row stays as it was and the late document is never reflected.</p>
+
+<p><br /></p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>What a late document does to retention until the user comes back.</strong>
+  <ul>
+    <li>A user whose last visit was not reflected drops out of the D+N numerator.</li>
+    <li>A late document earlier than the recorded <code>first_seen</code> leaves <code>first_seen</code> at a later time than the real first visit.</li>
+    <li>A new user whose visits all arrived late has no row at all until they connect again, so they drop out of the cohort denominator as well.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<h2 id="d1-to-d30-retention-and-cohorts-in-kibana">D+1 to D+30 Retention and Cohorts in Kibana</h2>
+
+<h3 id="defining-dn-and-the-day-boundary">Defining D+N and the day boundary</h3>
+
+<p>D+7 retention has two definitions: count only the users who connected on exactly the seventh day, or count anyone who came back on any day from the seventh on. The first comes out lower and the second higher, so retention figures that do not say which definition they use cannot be compared.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 30%;">Definition</th>
+      <th style="width: 15%;">Comes out</th>
+      <th style="width: 55%;">What it needs</th>
+    </tr>
+    <tr>
+      <td><strong>Connected on exactly day N</strong></td>
+      <td>Lower</td>
+      <td>A list of the days each user connected: held in the one-row-per-user index, or in a separate index aggregated per user and per day</td>
+    </tr>
+    <tr>
+      <td><strong>Came back on day N or later</strong></td>
+      <td>Higher</td>
+      <td>Only <code>first_seen</code> and <code>last_seen</code> per user</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>An index with only <code class="language-plaintext highlighter-rouge">first_seen</code> and <code class="language-plaintext highlighter-rouge">last_seen</code> per user computes the second definition directly: a <code class="language-plaintext highlighter-rouge">last_seen</code> N or more days after the first-visit day means the user came back at least once from day N on. Whichever definition you use, write it into the dashboard’s description.</p>
+
+<p>The cohort boundary needs deciding too. Depending on which time zone splits the day, users near midnight fall into different cohorts. Keep storage in UTC and fix the splitting time zone to the one the service uses. If each view picks its own time zone, the same day’s cohort shows different numbers on different screens.</p>
+
+<p><br /></p>
+
+<h3 id="a-cohort-table-with-esql">A cohort table with ES|QL</h3>
+
+<p>Kibana Discover can visualize the results of an ES|QL query and save them to a dashboard. Below is an example that computes D+1, D+7 and D+30 for each cohort under the “came back on day N or later” definition. The day boundary is Korea Standard Time (UTC+9), and the query is written for Elasticsearch 9.3 and earlier, which have no query time zone.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>FROM user-retention
+| EVAL cohort_day = DATE_TRUNC(1 day, first_seen + 9 hours),
+       last_day   = DATE_TRUNC(1 day, last_seen + 9 hours)
+| EVAL days_kept = DATE_DIFF("day", cohort_day, last_day)
+| STATS users = COUNT(*),
+        d1  = SUM(CASE(days_kept &gt;= 1, 1, 0)),
+        d7  = SUM(CASE(days_kept &gt;= 7, 1, 0)),
+        d30 = SUM(CASE(days_kept &gt;= 30, 1, 0))
+  BY cohort_day
+| EVAL age = DATE_DIFF("day", cohort_day, DATE_TRUNC(1 day, NOW() + 9 hours))
+| EVAL d1_pct  = CASE(age &gt;= 2,  ROUND(d1  * 100.0 / users, 1)),
+       d7_pct  = CASE(age &gt;= 8,  ROUND(d7  * 100.0 / users, 1)),
+       d30_pct = CASE(age &gt;= 31, ROUND(d30 * 100.0 / users, 1))
+| KEEP cohort_day, users, d1_pct, d7_pct, d30_pct
+| SORT cohort_day DESC
+</code></pre></div></div>
+
+<p><br /></p>
+
+<p><code class="language-plaintext highlighter-rouge">DATE_DIFF</code> returns the difference between the end time and the start time in the given unit. Both times were first aligned to a day boundary with <code class="language-plaintext highlighter-rouge">DATE_TRUNC</code>, so <code class="language-plaintext highlighter-rouge">days_kept</code> is the number of days between the first-visit day and the last-visit day.</p>
+
+<p>The way to set that boundary depends on the version:</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 22%;">Elasticsearch</th>
+      <th style="width: 78%;">Setting the day boundary to Korea Standard Time</th>
+    </tr>
+    <tr>
+      <td><strong>9.3 and earlier</strong></td>
+      <td><code>DATE_TRUNC</code> truncates in UTC, so the query adds 9 hours before truncating.</td>
+    </tr>
+    <tr>
+      <td><strong>9.4 and later</strong></td>
+      <td>Kibana passes the advanced setting <code>dateFormat:tz</code> to the ES|QL query as its time zone, and the date functions follow it. Pin <code>dateFormat:tz</code> to <code>Asia/Seoul</code> and remove <code>+ 9 hours</code> from the query.</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Using both shifts the day boundary twice. Leaving <code class="language-plaintext highlighter-rouge">dateFormat:tz</code> at its default, <code class="language-plaintext highlighter-rouge">Browser</code>, makes the answer depend on each viewer’s time zone.</p>
+
+<p>D+2 through D+29 are added as columns the same way. This table, with cohorts as rows and D+N as columns, is exactly the input a cohort heatmap needs.</p>
+
+<p><br /></p>
+
+<h3 id="leaving-unfinished-dn-days-blank">Leaving unfinished D+N days blank</h3>
+
+<p>The most common mistake with a cohort table is plotting recent cohorts’ values as they stand. A cohort that started yesterday has not reached D+7 yet, so its numerator is 0. Read that as churn, and the more recent a cohort is, the worse it appears to perform.</p>
+
+<p>The <code class="language-plaintext highlighter-rouge">CASE</code> calls in the query above have a single condition and no default, so they return null when the condition is false. A cohort whose D+N day has not finished yet gets a blank rather than 0. Values under the “came back on day N or later” definition, however, keep growing as a cohort ages. The D+1 of a cohort from 30 days ago holds everyone who came back over the following 30 days, while the D+1 of a cohort from two days ago holds only one day’s worth. So recent cohorts still look lower even with blanks, and any comparison between cohorts of different ages should say so. Add the lag from the Transform cycle and <code class="language-plaintext highlighter-rouge">delay</code>, and today’s values are best read as still filling in.</p>
+
+<p><br /></p>
+
+<h2 id="operational-burden-and-limits">Operational Burden and Limits</h2>
+
+<h3 id="a-query-range-tied-to-log-retention">A query range tied to log retention</h3>
+
+<p>This store was built for incident search, so its log lifecycle was short. A source index removed by ILM’s delete phase can no longer be read by the Transform. Seeing D+30 therefore requires source data kept for more than 30 days, and the range you can look at is tied directly to the log policy.</p>
+
+<p>You also need to know what happens to the destination index when the source is deleted. The Limitations page notes that when a source index is deleted, entities that existed only in that index are not removed from the destination index. The row of a user who has not connected for a long time stays, with its old <code class="language-plaintext highlighter-rouge">first_seen</code>, after the source is gone.</p>
+
+<p>The trouble starts when that user comes back after the retention period. A recomputed <code class="language-plaintext highlighter-rouge">min</code> can only pick from the source documents still present:</p>
+
+<p><br /></p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  sequenceDiagram
+      participant U as User
+      participant S as Source events-*
+      participant I as ILM
+      participant T as Transform
+      participant R as user-retention row
+      U-&gt;&gt;S: First visit
+      T-&gt;&gt;R: first_seen = first visit
+      I-&gt;&gt;S: Delete phase removes the old index
+      Note over R: Row stays with the old first_seen
+      U-&gt;&gt;S: Comes back after the retention period
+      T-&gt;&gt;S: Recompute min(@timestamp) from what is left
+      T-&gt;&gt;R: first_seen = the return visit
+      Note over R: Counted as a new user in a recent cohort
+  </div>
+</div>
+
+<p><br /></p>
+
+<p>If the first-visit record has already been deleted, <code class="language-plaintext highlighter-rouge">first_seen</code> moves later. The more users come back after the retention period, the more recent cohorts swell and the lower retention looks.</p>
+
+<p><br /></p>
+
+<h3 id="changing-the-aggregation-means-recreating-the-transform">Changing the aggregation means recreating the Transform</h3>
+
+<p>The Update transform API can change items such as <code class="language-plaintext highlighter-rouge">source</code>, <code class="language-plaintext highlighter-rouge">dest</code>, <code class="language-plaintext highlighter-rouge">frequency</code>, <code class="language-plaintext highlighter-rouge">sync</code>, <code class="language-plaintext highlighter-rouge">settings</code>, <code class="language-plaintext highlighter-rouge">retention_policy</code> and <code class="language-plaintext highlighter-rouge">description</code>. <code class="language-plaintext highlighter-rouge">pivot</code>, which holds <code class="language-plaintext highlighter-rouge">group_by</code> and <code class="language-plaintext highlighter-rouge">aggregations</code>, is not on that list. Changing the visit definition or adding one more aggregated field means creating a new Transform.</p>
+
+<p>For this post’s example, the swap goes in this order:</p>
+
+<p><br /></p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  flowchart LR
+      A["Create the user-retention-v2 index and Transform"] --&gt; B["Confirm its first checkpoint finished"]
+      B --&gt; C["Move the user-retention alias"]
+      C --&gt; D["Stop and delete the user-retention-v1 Transform"]
+  </div>
+</div>
+
+<p><br /></p>
+
+<div class="language-json highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="err">POST</span><span class="w"> </span><span class="err">_aliases</span><span class="w">
+</span><span class="p">{</span><span class="w">
+  </span><span class="nl">"actions"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w">
+    </span><span class="p">{</span><span class="w"> </span><span class="nl">"remove"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"index"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention-v1"</span><span class="p">,</span><span class="w"> </span><span class="nl">"alias"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w">
+    </span><span class="p">{</span><span class="w"> </span><span class="nl">"add"</span><span class="p">:</span><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nl">"index"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention-v2"</span><span class="p">,</span><span class="w"> </span><span class="nl">"alias"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user-retention"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w">
+  </span><span class="p">]</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div></div>
+
+<p><br /></p>
+
+<p>A new Transform rebuilds the past rows from scratch out of whatever source data remains, and here the log retention problem from the previous section comes back. Changing the definition means aggregating the past again, and that is possible only as far back as the source logs still go. Cohorts older than the retention period either stay on the old definition or disappear.</p>
+
+<p>The same goes for changes to the event schema. Whenever a new feature shipped or event names and fields changed, the aggregation query and the mapping had to be fixed by hand and deployed again. Problems that come from a growing number of mapping fields were covered in <a href="/category/troubleshooting/es-total-field-limit-error/">Elasticsearch total_fields.limit Exceeded After Migrating from Winston to Pino</a>.</p>
+
+<p><br /></p>
+
+<h3 id="watching-for-transform-failures">Watching for Transform failures</h3>
+
+<p>When a Transform stops, the dashboard keeps showing old numbers without any error, so failures have to be watched separately.</p>
+
+<p>According to the How checkpoints work page, transient failures are retried, and after 10 consecutive failures the Transform goes into the failed state. A failure it cannot recover from, such as the source index disappearing, sends it to failed at once. The Limitations page says a failed Transform should be restarted after fixing the cause, or deleted, and that deleting it through the API requires stopping it first with <code class="language-plaintext highlighter-rouge">_stop?force=true</code>. Restarting needs the same force stop first, since <code class="language-plaintext highlighter-rouge">_start</code> refuses a Transform in the failed state.</p>
+
+<p><br /></p>
+
+<div style="width: 100%; margin: auto; margin-top: 40px;">
+  <div class="mermaid">
+  stateDiagram-v2
+      Running --&gt; Retrying: transient failure
+      Retrying --&gt; Running: retry succeeds
+      Retrying --&gt; Failed: 10 consecutive failures
+      Running --&gt; Failed: unrecoverable failure, e.g. source index gone
+      Failed --&gt; Stopped: _stop?force=true
+      Stopped --&gt; Running: _start after fixing the cause
+      Stopped --&gt; [*]: delete
+  </div>
+</div>
+
+<p><br /></p>
+
+<p>Kibana has a Transform health rule that catches this. It is created under Rules in Stack Management, and it checks separately for a Transform that is not started or not indexing data, and for a health status that is not healthy. Setting the target Transforms to <code class="language-plaintext highlighter-rouge">*</code> also covers Transforms created later.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="c"># State, health and checkpoint progress</span>
+GET _transform/user-retention-v1/_stats
+</code></pre></div></div>
+
+<p><br /></p>
+
+<p>Besides the rule, <code class="language-plaintext highlighter-rouge">_stats</code> shows the state and the checkpoint progress directly. What needs watching goes beyond the Transform itself to the ILM policy and the cluster’s storage capacity, because both the source and the aggregate are kept.</p>
+
+<p><br /></p>
+
+<h3 id="reconciling-source-and-aggregate-on-sample-dates">Reconciling source and aggregate on sample dates</h3>
+
+<p>When a number looked wrong, I had to trace it by hand to tell a client logging problem from an aggregation error. The starting point is comparing the source with the aggregate: ask the same question two ways and match the answers. Picking a few sample dates and running the check regularly is more realistic than comparing everything.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>FROM events-*
+| WHERE user_id IS NOT NULL AND event.name IN ("login", "session_start")
+| STATS first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY user_id
+| WHERE first_seen &gt;= TO_DATETIME("2026-11-01T15:00:00.000Z")
+    AND first_seen &lt;  TO_DATETIME("2026-11-02T15:00:00.000Z")
+| EVAL days_kept = DATE_DIFF("day",
+    DATE_TRUNC(1 day, first_seen + 9 hours),
+    DATE_TRUNC(1 day, last_seen + 9 hours))
+| STATS users = COUNT(*), d1 = SUM(CASE(days_kept &gt;= 1, 1, 0))
+</code></pre></div></div>
+
+<p><br /></p>
+
+<p>This query computes the size and the D+1 count of one Korea Standard Time day’s cohort straight from the source. Compare the result with the same date computed from <code class="language-plaintext highlighter-rouge">user-retention</code>. Kibana automatically applies a time filter to indices that have an <code class="language-plaintext highlighter-rouge">@timestamp</code> field, so when running this query in Discover, widen the time picker to the whole source retention period so that <code class="language-plaintext highlighter-rouge">MIN(@timestamp)</code> really is the first-visit time. The date is an example; pick sample dates that are well past the <code class="language-plaintext highlighter-rouge">delay</code> and the cycle and still inside the source retention period.</p>
+
+<p><br /></p>
+
+<div class="info-box info-box-default-not-check">
+  <strong>When the two disagree, the cause is usually one of three.</strong>
+  <ul>
+    <li>A late document was missed by change detection.</li>
+    <li>The visit definition or the mapping changed, and the past rows were not rebuilt.</li>
+    <li>A user came back after the source was deleted by ILM, and their <code>first_seen</code> stayed different from the source.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<p>In the third case the wrong value can be the source’s. A <code class="language-plaintext highlighter-rouge">first_seen</code> computed from the source sees only data inside the retention period, so a user older than that looks like a new user on the source side.</p>
+
+<p><br /></p>
+
+<h2 id="when-to-move-to-saas-or-a-dedicated-analytics-store">When to Move to SaaS or a Dedicated Analytics Store</h2>
+
+<p>A commercial analytics SaaS offers proven retention and cohort views out of the box, and leaves scaling with user growth and checking metric accuracy to the vendor. I built it myself anyway because the same events were already arriving through the pipeline for incident analysis. A SaaS would have meant fees that grow with the number of users, and sending and storing the same client events in two places.</p>
+
+<p>What is saved in license fees is paid back in engineers’ time, continuously: monitoring the Transform, managing ILM and storage, fixing the aggregation and the mapping each time the schema changes, and tracing numbers that look wrong. The approach is efficient during early validation, but when signals like the ones below appear, it is time to send the raw events separately to a dedicated analytics store.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 45%;">Signal</th>
+      <th style="width: 55%;">Where this setup gets stuck</th>
+    </tr>
+    <tr>
+      <td>Questions beyond retention multiply: funnels, paths, segment comparisons</td>
+      <td>Each question adds a Transform and an index, and every change of definition means a rebuild</td>
+    </tr>
+    <tr>
+      <td>The visit definition has to change retroactively</td>
+      <td>Recomputation cannot reach past the source retention period</td>
+    </tr>
+    <tr>
+      <td>D+N or long-term cohorts longer than the log retention period are needed</td>
+      <td>The retention policy for incident search collides with the analytics requirement</td>
+    </tr>
+    <tr>
+      <td>Event volume grows substantially</td>
+      <td>The recomputation load lands on the cluster that also serves incident search</td>
+    </tr>
+    <tr>
+      <td>The product organization makes decisions on these numbers</td>
+      <td>Proving the numbers are accurate is left to whoever runs the infrastructure</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<div class="quote-box">
+  <p>The branch point is better decided in advance than after a problem appears.</p>
+  <p>If product analytics becomes serious work, I think the right move is to send the raw events separately to a dedicated analytics store, rather than keep piling analytics onto a store built for incident search.</p>
+</div>
+
+<p><br /></p>
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>Logs are stored per event and retention counts users. An Elasticsearch pivot Transform bridges that gap by building a one-row-per-user index beside the source indices, leaving them and the ingest pipeline as they are. Run in continuous mode on a 5-minute cycle, it lets dashboards read only a small, already aggregated index, and Kibana alone is enough to show D+1 to D+30 retention and cohorts.</p>
+
+<p>The price is freshness and flexibility. Results lag by the cycle and <code class="language-plaintext highlighter-rouge">delay</code>, and logs later than <code class="language-plaintext highlighter-rouge">delay</code> are reflected only when that user connects again. Changing the aggregation means a new Transform, and the past can be rebuilt only as far back as the source logs are kept. Keep in mind from the start that the retention policy for incident search sets the reach of the retention metric.</p>
+
+<p><br /></p>
+
+<div class="info-box info-box-default-not-check">
+  <strong>Three things to settle.</strong>
+  <ul>
+    <li><strong>Before publishing a number:</strong> the D+N definition, the time zone that splits cohorts, and how days that have not arrived yet are shown.</li>
+    <li><strong>While it runs:</strong> catch failures with the Transform health rule, and reconcile the source and the aggregate on sample dates.</li>
+    <li><strong>When the questions go beyond retention:</strong> that is the point to move to a dedicated analytics store.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+<ul>
+  <li><a href="https://www.elastic.co/docs/explore-analyze/transforms/transform-overview">Transforms overview - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/explore-analyze/transforms/transform-checkpoints">How checkpoints work - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/explore-analyze/transforms/transform-limitations">Transforms limitations - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/explore-analyze/transforms/transform-scale">Transforms at scale - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/explore-analyze/transforms/transform-alerts">Generating alerts for transforms - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-transform-put-transform">Create a transform - Elasticsearch API documentation</a></li>
+  <li><a href="https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-transform-update-transform">Update a transform - Elasticsearch API documentation</a></li>
+  <li><a href="https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-transform-preview-transform">Preview a transform - Elasticsearch API documentation</a></li>
+  <li><a href="https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-transform-get-transform-stats">Get transform stats - Elasticsearch API documentation</a></li>
+  <li><a href="https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management">Index lifecycle management (ILM) in Elasticsearch - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/explore-analyze/query-filter/languages/esql-kibana">Use ES|QL in Kibana - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/reference/query-languages/esql/esql-rest">Use the ES|QL REST API - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/date-time-functions/date_diff">ES|QL DATE_DIFF function - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/date-time-functions/date_trunc">ES|QL DATE_TRUNC function - Elastic Docs</a></li>
+  <li><a href="https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/conditional-functions-and-expressions/case">ES|QL CASE function - Elastic Docs</a></li>
+  <li><a href="/category/monitoring/elk-to-efk-migration/">ELK to EFK Migration: Why and How We Replaced Logstash with Fluentd</a></li>
+  <li><a href="/category/monitoring/eck-operator-migration/">Migrating from EFK Stack to ECK Operator (Elastic Stack 9.0)</a></li>
+  <li><a href="/category/troubleshooting/es-total-field-limit-error/">Elasticsearch total_fields.limit Exceeded After Migrating from Winston to Pino</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/gcp/gcp-network-connectivity/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767749587/gcp-network-1_tb9n9c.png" alt="GCP Network Connectivity Complete Guide - VPC Peering vs Cloud Interconnect vs VPN">
+                                    
+                                    <h3>GCP Network Connectivity Complete Guide - VPC Peering vs Cloud Interconnect vs VPN</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/ai/llm-ollama-open-webui/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1770607787/ollama-openwebui-llm-1_dl6rlu.png" alt="Building an On-Premises LLM System with Ollama + Open WebUI">
+                                    
+                                    <h3>Building an On-Premises LLM System with Ollama + Open WebUI</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/aws/aws-direct-connect-vpn-backup-routing/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1795066223/aws-direct-connect-vpn-backup-routing-gradient_m0natt.png" alt="Direct Connect Primary, VPN Backup: Route Priority on VGW and TGW">
+                                    
+                                    <h3>Direct Connect Primary, VPN Backup: Route Priority on VGW and TGW</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="30">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/cicd/argocd-presync-image-pull-gate/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1795080113/argocd-presync-image-pull-gate-blueprint_uo1j8q.png" alt="Stopping Recreate Outages in ArgoCD with a PreSync Image Pull Gate">
+                
+            </div>
+            <h3 class="title">Stopping Recreate Outages in ArgoCD with a PreSync Image Pull Gate</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;Logs are stored per event, but retention counts users. How a 5-minute pivot Transform on an existing EFK stack builds one row per user for D+1 to D+30 cohorts in Kibana, what late logs and log retention cost, and when to move to an analytics store.&quot;%20https://somaz.blog/category/monitoring/elasticsearch-transform-retention-cohort/%20via%20&#64;&hashtags=elasticsearch-transform,retention,cohort-analysis,elasticsearch,kibana,esql,ilm,efk,observability,monitoring"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/monitoring/elasticsearch-transform-retention-cohort/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/monitoring/elasticsearch-transform-retention-cohort/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "Retention Cohorts from Event Logs with Elasticsearch Transform",
+            "alternativeHeadline": "Logs are stored per event; retention counts users. A pivot Transform bridges the two without touching the source indices or the ingest pipeline.",
+            "description": "Logs are stored per event, but retention counts users. How a 5-minute pivot Transform on an existing EFK stack builds one row per user for D+1 to D+30 cohorts in Kibana, what late logs and log retention cost, and when to move to an analytics store.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1795072333/elasticsearch-transform-retention-cohort-flow_n7rmwq.png",
+            "url": "https://somaz.blog/category/monitoring/elasticsearch-transform-retention-cohort/",
+            "mainEntityOfPage": "https://somaz.blog/category/monitoring/elasticsearch-transform-retention-cohort/",
+            "articleBody": "Overview The logs kept for tracing incidents also record when each user arrived and when they came back. So it seems the same logs could answer a retention question: of the users who arrived on a given day, how many are still around a few days later? The catch is that logs are stored per event, while retention counts users. Unless that gap is bridged, every dashboard load has to regroup all of the events by user. On a Fluent Bit, Elasticsearch and Kibana (EFK) stack that was already running, I ran an Elasticsearch Transform every 5 minutes to aggregate in-game events into one row per user, and made D+1 to D+30 retention and cohorts visible in Kibana without a separate SaaS. The source indices and the ingest pipeline stay as they are; one more, aggregated index sits beside them. This post lays out that design: the pivot Transform that builds one row per user, continuous mode on a 5-minute cycle and the logs that arrive late, how retention is computed in Kibana, the price paid in operation, and when to move to a dedicated analytics store. The EFK stack itself was covered in ELK to EFK Migration and Migrating from EFK Stack to ECK Operator, so installation is not repeated here. Every Transform definition, index and field name, and query below is an illustrative example, not the production configuration. flowchart LR A[\"Event log indices (events-*)\"] --&gt;|\"pivot Transform every 5m\"| B[\"One row per user (user-retention)\"] B --&gt; C[\"Kibana D+1 to D+30 cohort table\"] Why Aggregate per User Per-event logs vs. per-user retention One document in a log index is one event. A user who connects dozens of times a day produces dozens of documents, and none of them says when that user first arrived. The first-visit date only exists once every document for that user has been gathered and the earliest timestamp picked out. Retention starts from that first-visit date. Users who first arrived on the same day form one cohort, and the share of that cohort that shows up again N days later is D+N retention. The denominator is the cohort’s size and the numerator is the number who came back. Either way, it counts users, not events. Computing on read vs. aggregating ahead There are two ways to get per-user values: group the source events by user when the dashboard opens, or compute the per-user values in advance and write them to a separate index. Aspect Compute on read Pre-aggregate with a Transform What is read Every source event The one-row-per-user index When the cost is paid Every time a dashboard opens Every Transform cycle, for changed users only Freshness Same as the source Behind by the cycle and the delay Changing the aggregation Edit the query Redefine the Transform and rebuild past rows Storage Source only Source and aggregate both Computing on read lets you change the criteria at any time, but the cost of opening a dashboard grows as events pile up, and as more people look, the cluster that also serves incident searches carries that load. A Transform moves that cost into a periodic batch. Pre-aggregating meant giving up freshness and flexibility. Results lag by the 5-minute cycle, and changing the aggregation means rebuilding the rows already made. Retention is counted from D+1, so minute-level freshness did not seem necessary. A Pivot Transform That Builds One Row per User Two modes: pivot and latest Transforms come in two kinds, pivot and latest. latest copies the most recent document for each key as it is; pivot aggregates the documents grouped by group_by and merges them into one document per entity. The Create transform API documentation explains that the document IDs in the destination index are built from a hash of the entity, so each entity gets one row. What matters is that pivot merges many documents into one rather than picking fields to copy. Copying a subset of fields keeps the document count the same, so reading gets no cheaper. In pivot, every value comes from an aggregation such as min, max or cardinality. The aggregations the official documentation lists as supported include those three plus value_count, filter, terms, top_metrics, scripted_metric and others, and group_by can use terms, histogram, date_histogram and geotile_grid. Example design: four fields retention needs As an example, assume the source index events-* has the fields user_id, @timestamp and event.name. Retention needs at least the four values below. Field Aggregation Used for first_seen min of @timestamp The first-visit time that decides the cohort last_seen max of @timestamp How many days later the user was still around event_count value_count of @timestamp The event count, checked when looking for outliers active_days cardinality of the days the user connected Telling users who came for one day apart from users who kept coming Why create the destination index first If the destination index does not exist, a Transform creates it and infers the mapping from the source fields and the aggregations. The Limitations page, however, notes that a field produced by a script cannot have its mapping inferred, and dynamic mapping applies to it instead. An inferred mapping cannot be overridden by an index template, so the documentation recommends creating the index with the create index API before starting the Transform whenever you want a particular mapping. The Transforms at scale page adds that a destination index created by a Transform uses a single shard by default. PUT user-retention-v1 { \"mappings\": { \"properties\": { \"user_id\": { \"type\": \"keyword\" }, \"first_seen\": { \"type\": \"date\" }, \"last_seen\": { \"type\": \"date\" }, \"event_count\": { \"type\": \"long\" }, \"active_days\": { \"type\": \"long\" } } } } POST _aliases { \"actions\": [ { \"add\": { \"index\": \"user-retention-v1\", \"alias\": \"user-retention\" } } ] } Dashboards point at the alias user-retention, not at the index name. When a change in the aggregation means building the index again, only the alias has to move. Do not put ILM rollover on the destination index. The Limitations page notes that after a rollover a Transform cannot delete the documents in the previous index, which can leave duplicate documents. A one-row-per-user index is updated by overwriting its rows, so rollover has nothing to split. The Transform definition PUT _transform/user-retention-v1 { \"description\": \"events to one row per user (example)\", \"source\": { \"index\": [\"events-*\"], \"query\": { \"bool\": { \"filter\": [ { \"exists\": { \"field\": \"user_id\" } }, { \"terms\": { \"event.name\": [\"login\", \"session_start\"] } } ] } } }, \"dest\": { \"index\": \"user-retention-v1\" }, \"frequency\": \"5m\", \"sync\": { \"time\": { \"field\": \"@timestamp\", \"delay\": \"120s\" } }, \"pivot\": { \"group_by\": { \"user_id\": { \"terms\": { \"field\": \"user_id\" } } }, \"aggregations\": { \"first_seen\": { \"min\": { \"field\": \"@timestamp\" } }, \"last_seen\": { \"max\": { \"field\": \"@timestamp\" } }, \"event_count\": { \"value_count\": { \"field\": \"@timestamp\" } }, \"active_days\": { \"cardinality\": { \"script\": { \"source\": \"doc['@timestamp'].value.toLocalDate().toEpochDay()\" } } } } } } The event.name condition in source.query is the definition of what counts as a visit. That definition lives inside the Transform, so changing it means going through the rebuild procedure covered further down. If user_id was dynamically mapped as both text and keyword, terms has to use user_id.keyword. active_days turns @timestamp into a UTC day number and counts the distinct days. The Limitations page warns that scripts can slow a Transform down, so leave this value out unless you really need it. Keep in mind, too, that cardinality is an approximate aggregation. Preview and start # Preview the result rows and the mapping that will be generated (up to 100) GET _transform/user-retention-v1/_preview # Start POST _transform/user-retention-v1/_start The Preview transform API returns up to 100 results computed from all of the source’s current data, and shows the mapping and settings the destination index will get as generated_dest_index. This is the place to check, before starting, whether a mapping is being inferred differently from what you intended. Continuous Mode Every 5 Minutes, and Late Logs frequency and checkpoints A Transform with sync set runs in continuous mode. At every frequency interval it checks whether anything in the source has changed, and if something has, it creates a checkpoint. According to the Limitations page, frequency can be set anywhere from 1 second to 1 hour, and the default is 1 minute. The How checkpoints work page describes a single checkpoint in three steps. In this example the entity is a user: flowchart LR T[\"Interval timer finds a change in the source\"] --&gt; E[\"Find the users changed since the last checkpoint\"] E --&gt; U[\"Update only those users' rows in the destination index\"] Only the rows of users who connected during those 5 minutes are recomputed, and the rows of users who did not connect stay as they are. A pivot Transform recomputes a changed user’s row from that user’s source documents and overwrites it. The Transforms at scale page uses a per-IP bytes_sent sum as its example: a search narrowed to the changed IPs recomputes the whole sum for each of those IPs. So the longer a user has been active, the more it costs to recompute that user’s row. The same page warns that this search can use a lot of resources when it spans many shards, and suggests putting a time range filter on the source query. In this design, though, a time range filter would drop the documents outside the range from min, and first_seen would move later, just as in the log retention problem covered below. The shorter the interval, the more often this recomputation runs, and the more it weighs on the search side. For a metric read in days, like retention, the interval only needs to be comfortably shorter than the metric’s time resolution. The 5-minute cycle was chosen on that basis. sync.time.field and delay sync.time.field is the time field used to find new documents. The How checkpoints work page strongly recommends an ingest timestamp field on the source. For data that follows ECS (Elastic Common Schema), that field is event.ingested. The same page suggests adding _ingest.timestamp with a set processor in an ingest pipeline where no such field exists. This design started from the premise of leaving the source indices and the ingest pipeline alone, and adding an ingest timestamp field would break that premise. When syncing on the event time, @timestamp, delay has to allow for transmission latency, as the Create transform API documentation describes. delay puts the end of the search window that much earlier than the current time, so that documents ingested a little late still arrive before a checkpoint processes their window. The 120s in the example is illustrative; set the real value from the latency observed on the ingest path. Documents that arrive later than the delay Documents that arrive later than delay are a different matter. The Limitations page notes that in continuous mode, if recently indexed documents are not yet searchable when the Transform checks their time window, the corresponding entities are not updated. It says this is more likely when sync.time.field is an ingest timestamp and delay is zero or small, and that the checked windows move forward without overlapping. Checkpoints only advance along the time field, so a document whose @timestamp falls in a window that has already been processed is not picked up as a change. In retention data such documents are common. A client that buffers events while offline and sends them all later produces documents whose @timestamp points to the past. How those logs land in cohorts that have already gone by was something I had to think through while running it. A document that change detection missed is not ignored forever; it is aggregated the next time that user’s row is recomputed. If the user connects again later, the whole row is rebuilt from the source and the late document goes in with it. For a user who does not connect again, the row stays as it was and the late document is never reflected. What a late document does to retention until the user comes back. A user whose last visit was not reflected drops out of the D+N numerator. A late document earlier than the recorded first_seen leaves first_seen at a later time than the real first visit. A new user whose visits all arrived late has no row at all until they connect again, so they drop out of the cohort denominator as well. D+1 to D+30 Retention and Cohorts in Kibana Defining D+N and the day boundary D+7 retention has two definitions: count only the users who connected on exactly the seventh day, or count anyone who came back on any day from the seventh on. The first comes out lower and the second higher, so retention figures that do not say which definition they use cannot be compared. Definition Comes out What it needs Connected on exactly day N Lower A list of the days each user connected: held in the one-row-per-user index, or in a separate index aggregated per user and per day Came back on day N or later Higher Only first_seen and last_seen per user An index with only first_seen and last_seen per user computes the second definition directly: a last_seen N or more days after the first-visit day means the user came back at least once from day N on. Whichever definition you use, write it into the dashboard’s description. The cohort boundary needs deciding too. Depending on which time zone splits the day, users near midnight fall into different cohorts. Keep storage in UTC and fix the splitting time zone to the one the service uses. If each view picks its own time zone, the same day’s cohort shows different numbers on different screens. A cohort table with ES|QL Kibana Discover can visualize the results of an ES|QL query and save them to a dashboard. Below is an example that computes D+1, D+7 and D+30 for each cohort under the “came back on day N or later” definition. The day boundary is Korea Standard Time (UTC+9), and the query is written for Elasticsearch 9.3 and earlier, which have no query time zone. FROM user-retention | EVAL cohort_day = DATE_TRUNC(1 day, first_seen + 9 hours), last_day = DATE_TRUNC(1 day, last_seen + 9 hours) | EVAL days_kept = DATE_DIFF(\"day\", cohort_day, last_day) | STATS users = COUNT(*), d1 = SUM(CASE(days_kept &gt;= 1, 1, 0)), d7 = SUM(CASE(days_kept &gt;= 7, 1, 0)), d30 = SUM(CASE(days_kept &gt;= 30, 1, 0)) BY cohort_day | EVAL age = DATE_DIFF(\"day\", cohort_day, DATE_TRUNC(1 day, NOW() + 9 hours)) | EVAL d1_pct = CASE(age &gt;= 2, ROUND(d1 * 100.0 / users, 1)), d7_pct = CASE(age &gt;= 8, ROUND(d7 * 100.0 / users, 1)), d30_pct = CASE(age &gt;= 31, ROUND(d30 * 100.0 / users, 1)) | KEEP cohort_day, users, d1_pct, d7_pct, d30_pct | SORT cohort_day DESC DATE_DIFF returns the difference between the end time and the start time in the given unit. Both times were first aligned to a day boundary with DATE_TRUNC, so days_kept is the number of days between the first-visit day and the last-visit day. The way to set that boundary depends on the version: Elasticsearch Setting the day boundary to Korea Standard Time 9.3 and earlier DATE_TRUNC truncates in UTC, so the query adds 9 hours before truncating. 9.4 and later Kibana passes the advanced setting dateFormat:tz to the ES|QL query as its time zone, and the date functions follow it. Pin dateFormat:tz to Asia/Seoul and remove + 9 hours from the query. Using both shifts the day boundary twice. Leaving dateFormat:tz at its default, Browser, makes the answer depend on each viewer’s time zone. D+2 through D+29 are added as columns the same way. This table, with cohorts as rows and D+N as columns, is exactly the input a cohort heatmap needs. Leaving unfinished D+N days blank The most common mistake with a cohort table is plotting recent cohorts’ values as they stand. A cohort that started yesterday has not reached D+7 yet, so its numerator is 0. Read that as churn, and the more recent a cohort is, the worse it appears to perform. The CASE calls in the query above have a single condition and no default, so they return null when the condition is false. A cohort whose D+N day has not finished yet gets a blank rather than 0. Values under the “came back on day N or later” definition, however, keep growing as a cohort ages. The D+1 of a cohort from 30 days ago holds everyone who came back over the following 30 days, while the D+1 of a cohort from two days ago holds only one day’s worth. So recent cohorts still look lower even with blanks, and any comparison between cohorts of different ages should say so. Add the lag from the Transform cycle and delay, and today’s values are best read as still filling in. Operational Burden and Limits A query range tied to log retention This store was built for incident search, so its log lifecycle was short. A source index removed by ILM’s delete phase can no longer be read by the Transform. Seeing D+30 therefore requires source data kept for more than 30 days, and the range you can look at is tied directly to the log policy. You also need to know what happens to the destination index when the source is deleted. The Limitations page notes that when a source index is deleted, entities that existed only in that index are not removed from the destination index. The row of a user who has not connected for a long time stays, with its old first_seen, after the source is gone. The trouble starts when that user comes back after the retention period. A recomputed min can only pick from the source documents still present: sequenceDiagram participant U as User participant S as Source events-* participant I as ILM participant T as Transform participant R as user-retention row U-&gt;&gt;S: First visit T-&gt;&gt;R: first_seen = first visit I-&gt;&gt;S: Delete phase removes the old index Note over R: Row stays with the old first_seen U-&gt;&gt;S: Comes back after the retention period T-&gt;&gt;S: Recompute min(@timestamp) from what is left T-&gt;&gt;R: first_seen = the return visit Note over R: Counted as a new user in a recent cohort If the first-visit record has already been deleted, first_seen moves later. The more users come back after the retention period, the more recent cohorts swell and the lower retention looks. Changing the aggregation means recreating the Transform The Update transform API can change items such as source, dest, frequency, sync, settings, retention_policy and description. pivot, which holds group_by and aggregations, is not on that list. Changing the visit definition or adding one more aggregated field means creating a new Transform. For this post’s example, the swap goes in this order: flowchart LR A[\"Create the user-retention-v2 index and Transform\"] --&gt; B[\"Confirm its first checkpoint finished\"] B --&gt; C[\"Move the user-retention alias\"] C --&gt; D[\"Stop and delete the user-retention-v1 Transform\"] POST _aliases { \"actions\": [ { \"remove\": { \"index\": \"user-retention-v1\", \"alias\": \"user-retention\" } }, { \"add\": { \"index\": \"user-retention-v2\", \"alias\": \"user-retention\" } } ] } A new Transform rebuilds the past rows from scratch out of whatever source data remains, and here the log retention problem from the previous section comes back. Changing the definition means aggregating the past again, and that is possible only as far back as the source logs still go. Cohorts older than the retention period either stay on the old definition or disappear. The same goes for changes to the event schema. Whenever a new feature shipped or event names and fields changed, the aggregation query and the mapping had to be fixed by hand and deployed again. Problems that come from a growing number of mapping fields were covered in Elasticsearch total_fields.limit Exceeded After Migrating from Winston to Pino. Watching for Transform failures When a Transform stops, the dashboard keeps showing old numbers without any error, so failures have to be watched separately. According to the How checkpoints work page, transient failures are retried, and after 10 consecutive failures the Transform goes into the failed state. A failure it cannot recover from, such as the source index disappearing, sends it to failed at once. The Limitations page says a failed Transform should be restarted after fixing the cause, or deleted, and that deleting it through the API requires stopping it first with _stop?force=true. Restarting needs the same force stop first, since _start refuses a Transform in the failed state. stateDiagram-v2 Running --&gt; Retrying: transient failure Retrying --&gt; Running: retry succeeds Retrying --&gt; Failed: 10 consecutive failures Running --&gt; Failed: unrecoverable failure, e.g. source index gone Failed --&gt; Stopped: _stop?force=true Stopped --&gt; Running: _start after fixing the cause Stopped --&gt; [*]: delete Kibana has a Transform health rule that catches this. It is created under Rules in Stack Management, and it checks separately for a Transform that is not started or not indexing data, and for a health status that is not healthy. Setting the target Transforms to * also covers Transforms created later. # State, health and checkpoint progress GET _transform/user-retention-v1/_stats Besides the rule, _stats shows the state and the checkpoint progress directly. What needs watching goes beyond the Transform itself to the ILM policy and the cluster’s storage capacity, because both the source and the aggregate are kept. Reconciling source and aggregate on sample dates When a number looked wrong, I had to trace it by hand to tell a client logging problem from an aggregation error. The starting point is comparing the source with the aggregate: ask the same question two ways and match the answers. Picking a few sample dates and running the check regularly is more realistic than comparing everything. FROM events-* | WHERE user_id IS NOT NULL AND event.name IN (\"login\", \"session_start\") | STATS first_seen = MIN(@timestamp), last_seen = MAX(@timestamp) BY user_id | WHERE first_seen &gt;= TO_DATETIME(\"2026-11-01T15:00:00.000Z\") AND first_seen &lt; TO_DATETIME(\"2026-11-02T15:00:00.000Z\") | EVAL days_kept = DATE_DIFF(\"day\", DATE_TRUNC(1 day, first_seen + 9 hours), DATE_TRUNC(1 day, last_seen + 9 hours)) | STATS users = COUNT(*), d1 = SUM(CASE(days_kept &gt;= 1, 1, 0)) This query computes the size and the D+1 count of one Korea Standard Time day’s cohort straight from the source. Compare the result with the same date computed from user-retention. Kibana automatically applies a time filter to indices that have an @timestamp field, so when running this query in Discover, widen the time picker to the whole source retention period so that MIN(@timestamp) really is the first-visit time. The date is an example; pick sample dates that are well past the delay and the cycle and still inside the source retention period. When the two disagree, the cause is usually one of three. A late document was missed by change detection. The visit definition or the mapping changed, and the past rows were not rebuilt. A user came back after the source was deleted by ILM, and their first_seen stayed different from the source. In the third case the wrong value can be the source’s. A first_seen computed from the source sees only data inside the retention period, so a user older than that looks like a new user on the source side. When to Move to SaaS or a Dedicated Analytics Store A commercial analytics SaaS offers proven retention and cohort views out of the box, and leaves scaling with user growth and checking metric accuracy to the vendor. I built it myself anyway because the same events were already arriving through the pipeline for incident analysis. A SaaS would have meant fees that grow with the number of users, and sending and storing the same client events in two places. What is saved in license fees is paid back in engineers’ time, continuously: monitoring the Transform, managing ILM and storage, fixing the aggregation and the mapping each time the schema changes, and tracing numbers that look wrong. The approach is efficient during early validation, but when signals like the ones below appear, it is time to send the raw events separately to a dedicated analytics store. Signal Where this setup gets stuck Questions beyond retention multiply: funnels, paths, segment comparisons Each question adds a Transform and an index, and every change of definition means a rebuild The visit definition has to change retroactively Recomputation cannot reach past the source retention period D+N or long-term cohorts longer than the log retention period are needed The retention policy for incident search collides with the analytics requirement Event volume grows substantially The recomputation load lands on the cluster that also serves incident search The product organization makes decisions on these numbers Proving the numbers are accurate is left to whoever runs the infrastructure The branch point is better decided in advance than after a problem appears. If product analytics becomes serious work, I think the right move is to send the raw events separately to a dedicated analytics store, rather than keep piling analytics onto a store built for incident search. Conclusion Logs are stored per event and retention counts users. An Elasticsearch pivot Transform bridges that gap by building a one-row-per-user index beside the source indices, leaving them and the ingest pipeline as they are. Run in continuous mode on a 5-minute cycle, it lets dashboards read only a small, already aggregated index, and Kibana alone is enough to show D+1 to D+30 retention and cohorts. The price is freshness and flexibility. Results lag by the cycle and delay, and logs later than delay are reflected only when that user connects again. Changing the aggregation means a new Transform, and the past can be rebuilt only as far back as the source logs are kept. Keep in mind from the start that the retention policy for incident search sets the reach of the retention metric. Three things to settle. Before publishing a number: the D+N definition, the time zone that splits cohorts, and how days that have not arrived yet are shown. While it runs: catch failures with the Transform health rule, and reconcile the source and the aggregate on sample dates. When the questions go beyond retention: that is the point to move to a dedicated analytics store. References Transforms overview - Elastic Docs How checkpoints work - Elastic Docs Transforms limitations - Elastic Docs Transforms at scale - Elastic Docs Generating alerts for transforms - Elastic Docs Create a transform - Elasticsearch API documentation Update a transform - Elasticsearch API documentation Preview a transform - Elasticsearch API documentation Get transform stats - Elasticsearch API documentation Index lifecycle management (ILM) in Elasticsearch - Elastic Docs Use ES|QL in Kibana - Elastic Docs Use the ES|QL REST API - Elastic Docs ES|QL DATE_DIFF function - Elastic Docs ES|QL DATE_TRUNC function - Elastic Docs ES|QL CASE function - Elastic Docs ELK to EFK Migration: Why and How We Replaced Logstash with Fluentd Migrating from EFK Stack to ECK Operator (Elastic Stack 9.0) Elasticsearch total_fields.limit Exceeded After Migrating from Winston to Pino",
+            "wordCount": 5464,
+            "inLanguage": "en",
+            "datePublished": "2026-12-18T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Monitoring",
+            "keywords": ["elasticsearch-transform","retention","cohort-analysis","elasticsearch","kibana","esql","ilm","efk","observability","monitoring"]
+        }
+        </script>
+    </body>
+</html>

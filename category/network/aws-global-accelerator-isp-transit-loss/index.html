@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+    <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    
+    
+
+    
+    
+
+    
+    
+
+    
+    
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-MBP83N4Q');</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8725590811736154" crossorigin="anonymous"></script>
+
+
+    
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true });
+    </script>
+    
+
+    <title>Routing Around a Lossy Transit Path to Europe with Global Accelerator | somaz</title>
+    <meta name="description" content="Connections from an office in Korea to AWS Frankfurt kept dropping for 1 to 6 minutes on an overseas transit path. This post traces the loss there, moves pro...">
+    <meta name="tdm-reservation" content="1">
+    
+        <meta name="keywords" content="global-accelerator, wireguard, packet-loss, aws, alb, blackbox-exporter, traceroute, networking, troubleshooting, terraform, cloudfront">
+    
+
+    <!-- Social: Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Routing Around a Lossy Transit Path to Europe with Global Accelerator | somaz">
+    <meta name="twitter:description" content="Connections from an office in Korea to AWS Frankfurt kept dropping for 1 to 6 minutes on an overseas transit path. This post traces the loss there, moves pro...">
+
+    
+        <meta property="twitter:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795145520/aws-global-accelerator-isp-transit-loss-duotone_lmfmco.png">
+    
+    
+    
+
+    <!-- Social: Facebook / Open Graph -->
+    <meta property="og:url" content="https://somaz.blog/category/network/aws-global-accelerator-isp-transit-loss/">
+    <meta property="og:title" content="Routing Around a Lossy Transit Path to Europe with Global Accelerator | somaz">
+    <meta property="og:image" content="https://res.cloudinary.com/dkcm26aem/image/upload/v1795145520/aws-global-accelerator-isp-transit-loss-duotone_lmfmco.png">
+    <meta property="og:description" content="Connections from an office in Korea to AWS Frankfurt kept dropping for 1 to 6 minutes on an overseas transit path. This post traces the loss there, moves pro...">
+    <meta property="og:site_name" content="Somaz Tech Blog">
+    <meta property="og:type" content="article">
+    <meta property="og:locale" content="en_US">
+    
+    <meta property="article:published_time" content="2026-12-16T00:00:00+00:00">
+    <meta property="article:author" content="somaz">
+    
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="57x57" href="/assets/img/icons/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/assets/img/icons/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/assets/img/icons/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/assets/img/icons/apple-touch-icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="60x60" href="/assets/img/icons/apple-touch-icon-60x60.png" />
+    <link rel="apple-touch-icon" sizes="120x120" href="/assets/img/icons/apple-touch-icon-120x120.png" />
+    <link rel="apple-touch-icon" sizes="76x76" href="/assets/img/icons/apple-touch-icon-76x76.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/assets/img/icons/apple-touch-icon-152x152.png" />
+
+    <!-- Windows 8 Tile Icons -->
+    <meta name="application-name" content="somaz">
+    <meta name="msapplication-TileColor" content="#141414">
+    <meta name="msapplication-square70x70logo" content="smalltile.png" />
+    <meta name="msapplication-square150x150logo" content="mediumtile.png" />
+    <meta name="msapplication-wide310x150logo" content="widetile.png" />
+    <meta name="msapplication-square310x310logo" content="largetile.png" />
+    
+    <!-- Android Lolipop Theme Color -->
+    <meta name="theme-color" content="#141414">
+
+    <link rel="stylesheet" href="/assets/css/styles.css">
+    <link rel="canonical" href="https://somaz.blog/category/network/aws-global-accelerator-isp-transit-loss/">
+    <link rel="alternate" type="application/rss+xml" title="Somaz Tech Blog" href="https://somaz.blog/feed.xml" />
+
+    <!-- Include extra styles -->
+    
+
+    <!-- JavaScript enabled/disabled -->
+    <script>
+        document.querySelector('html').classList.remove('no-js');
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;700&display=optional" rel="stylesheet">
+
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+</head>
+    <body class="has-push-menu">
+        
+
+
+
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" display="none" version="1.1"><defs><symbol id="icon-menu" viewBox="0 0 1024 1024"><path class="path1" d="M128 213.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 725.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5zM128 469.333h768q17.667 0 30.167 12.5t12.5 30.167-12.5 30.167-30.167 12.5h-768q-17.667 0-30.167-12.5t-12.5-30.167 12.5-30.167 30.167-12.5z"/></symbol><symbol id="icon-search" viewBox="0 0 951 1024"><path class="path1" d="M658.286 475.429q0-105.714-75.143-180.857t-180.857-75.143-180.857 75.143-75.143 180.857 75.143 180.857 180.857 75.143 180.857-75.143 75.143-180.857zM950.857 950.857q0 29.714-21.714 51.429t-51.429 21.714q-30.857 0-51.429-21.714l-196-195.429q-102.286 70.857-228 70.857-81.714 0-156.286-31.714t-128.571-85.714-85.714-128.571-31.714-156.286 31.714-156.286 85.714-128.571 128.571-85.714 156.286-31.714 156.286 31.714 128.571 85.714 85.714 128.571 31.714 156.286q0 125.714-70.857 228l196 196q21.143 21.143 21.143 51.429z"/></symbol><symbol id="icon-close" viewBox="0 0 1000 1000"><path d="M969.8,870.3c27,27.7,27,71.8,0,99.1C955.7,983,937.9,990,920,990c-17.9,0-35.7-7-49.7-20.7L500,599L129.6,969.4C115.6,983,97.8,990,79.9,990s-35.7-7-49.7-20.7c-27-27.3-27-71.4,0-99.1L400.9,500L30.3,129.3c-27-27.3-27-71.4,0-99.1c27.3-27,71.8-27,99.4,0L500,400.9L870.4,30.2c27.7-27,71.8-27,99.4,0c27,27.7,27,71.8,0,99.1L599.1,500L969.8,870.3z"/></symbol><symbol id="icon-twitter" viewBox="0 0 951 1024"><path class="path1" d="M925.714 233.143q-38.286 56-92.571 95.429 0.571 8 0.571 24 0 74.286-21.714 148.286t-66 142-105.429 120.286-147.429 83.429-184.571 31.143q-154.857 0-283.429-82.857 20 2.286 44.571 2.286 128.571 0 229.143-78.857-60-1.143-107.429-36.857t-65.143-91.143q18.857 2.857 34.857 2.857 24.571 0 48.571-6.286-64-13.143-106-63.714t-42-117.429v-2.286q38.857 21.714 83.429 23.429-37.714-25.143-60-65.714t-22.286-88q0-50.286 25.143-93.143 69.143 85.143 168.286 136.286t212.286 56.857q-4.571-21.714-4.571-42.286 0-76.571 54-130.571t130.571-54q80 0 134.857 58.286 62.286-12 117.143-44.571-21.143 65.714-81.143 101.714 53.143-5.714 106.286-28.571z"/></symbol><symbol id="icon-facebook" viewBox="0 0 585 1024"><path class="path1" d="M548 6.857v150.857h-89.714q-49.143 0-66.286 20.571t-17.143 61.714v108h167.429l-22.286 169.143h-145.143v433.714h-174.857v-433.714h-145.714v-169.143h145.714v-124.571q0-106.286 59.429-164.857t158.286-58.571q84 0 130.286 6.857z"/></symbol><symbol id="icon-clock" viewBox="0 0 1000 1000"><path d="M500,10C229.8,10,10,229.8,10,500c0,270.2,219.8,490,490,490c270.2,0,490-219.8,490-490C990,229.8,770.2,10,500,10z M500,910.2c-226.2,0-410.2-184-410.2-410.2c0-226.2,184-410.2,410.2-410.2c226.2,0,410.2,184,410.2,410.2C910.2,726.1,726.2,910.2,500,910.2z M753.1,374c8.2,11.9,5.2,28.1-6.6,36.3L509.9,573.7c-4.4,3.1-9.6,4.6-14.8,4.6c-4.1,0-8.3-1-12.1-3c-8.6-4.5-14-13.4-14-23.1V202.5c0-14.4,11.7-26.1,26.1-26.1c14.4,0,26.1,11.7,26.1,26.1v300l195.6-135.1C728.7,359.2,744.9,362.1,753.1,374z"/></symbol><symbol id="icon-calendar" viewBox="0 0 1000 1000"><path d="M920,500v420H80V500H920 M990,430H10v490c0,38.7,31.3,70,70,70h840c38.7,0,70-31.3,70-70V430L990,430z"/><path d="M850,80v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80H360v105c0,57.9-47.2,105-105,105c-58,0-105-47.1-105-105V80C72.8,80,10,142.7,10,220v140h980V220C990,142.7,927.2,80,850,80z"/><path d="M255,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C290,25.8,274.3,10,255,10z"/><path d="M745,10c-19.3,0-35,15.8-35,35v140c0,19.2,15.7,35,35,35c19.3,0,35-15.8,35-35V45C780,25.8,764.3,10,745,10z"/></symbol><symbol id="icon-github" viewBox="0 0 12 14"><path d="M6 1q1.633 0 3.012 0.805t2.184 2.184 0.805 3.012q0 1.961-1.145 3.527t-2.957 2.168q-0.211 0.039-0.312-0.055t-0.102-0.234q0-0.023 0.004-0.598t0.004-1.051q0-0.758-0.406-1.109 0.445-0.047 0.801-0.141t0.734-0.305 0.633-0.52 0.414-0.82 0.16-1.176q0-0.93-0.617-1.609 0.289-0.711-0.062-1.594-0.219-0.070-0.633 0.086t-0.719 0.344l-0.297 0.187q-0.727-0.203-1.5-0.203t-1.5 0.203q-0.125-0.086-0.332-0.211t-0.652-0.301-0.664-0.105q-0.352 0.883-0.062 1.594-0.617 0.68-0.617 1.609 0 0.664 0.16 1.172t0.41 0.82 0.629 0.523 0.734 0.305 0.801 0.141q-0.305 0.281-0.383 0.805-0.164 0.078-0.352 0.117t-0.445 0.039-0.512-0.168-0.434-0.488q-0.148-0.25-0.379-0.406t-0.387-0.187l-0.156-0.023q-0.164 0-0.227 0.035t-0.039 0.090 0.070 0.109 0.102 0.094l0.055 0.039q0.172 0.078 0.34 0.297t0.246 0.398l0.078 0.18q0.102 0.297 0.344 0.48t0.523 0.234 0.543 0.055 0.434-0.027l0.18-0.031q0 0.297 0.004 0.691t0.004 0.426q0 0.141-0.102 0.234t-0.312 0.055q-1.812-0.602-2.957-2.168t-1.145-3.527q0-1.633 0.805-3.012t2.184-2.184 3.012-0.805zM2.273 9.617q0.023-0.055-0.055-0.094-0.078-0.023-0.102 0.016-0.023 0.055 0.055 0.094 0.070 0.047 0.102-0.016zM2.516 9.883q0.055-0.039-0.016-0.125-0.078-0.070-0.125-0.023-0.055 0.039 0.016 0.125 0.078 0.078 0.125 0.023zM2.75 10.234q0.070-0.055 0-0.148-0.062-0.102-0.133-0.047-0.070 0.039 0 0.141t0.133 0.055zM3.078 10.562q0.062-0.062-0.031-0.148-0.094-0.094-0.156-0.023-0.070 0.062 0.031 0.148 0.094 0.094 0.156 0.023zM3.523 10.758q0.023-0.086-0.102-0.125-0.117-0.031-0.148 0.055t0.102 0.117q0.117 0.047 0.148-0.047zM4.016 10.797q0-0.102-0.133-0.086-0.125 0-0.125 0.086 0 0.102 0.133 0.086 0.125 0 0.125-0.086zM4.469 10.719q-0.016-0.086-0.141-0.070-0.125 0.023-0.109 0.117t0.141 0.062 0.109-0.109z"></path></symbol><symbol id="icon-medium" viewBox="0 0 1000 1000"><path d="M336.5,240.2v641.5c0,9.1-2.3,16.9-6.8,23.2s-11.2,9.6-20,9.6c-6.2,0-12.2-1.5-18-4.4L37.3,782.7c-7.7-3.6-14.1-9.8-19.4-18.3S10,747.4,10,739V115.5c0-7.3,1.8-13.5,5.5-18.6c3.6-5.1,8.9-7.7,15.9-7.7c5.1,0,13.1,2.7,24.1,8.2l279.5,140C335.9,238.6,336.5,239.5,336.5,240.2L336.5,240.2z M371.5,295.5l292,473.6l-292-145.5V295.5z M990,305.3v576.4c0,9.1-2.6,16.5-7.7,22.1c-5.1,5.7-12,8.5-20.8,8.5s-17.3-2.4-25.7-7.1L694.7,784.9L990,305.3z M988.4,239.7c0,1.1-46.8,77.6-140.3,229.4C754.6,621,699.8,709.8,683.8,735.7L470.5,389l177.2-288.2c6.2-10.2,15.7-15.3,28.4-15.3c5.1,0,9.8,1.1,14.2,3.3l295.9,147.7C987.6,237.1,988.4,238.2,988.4,239.7L988.4,239.7z"/></symbol><symbol id="icon-instagram" viewBox="0 0 489.84 489.84"><path d="M249.62,50.46c65.4,0,73.14.25,99,1.43C372.47,53,385.44,57,394.07,60.32a75.88,75.88,0,0,1,28.16,18.32,75.88,75.88,0,0,1,18.32,28.16c3.35,8.63,7.34,21.6,8.43,45.48,1.18,25.83,1.43,33.57,1.43,99s-0.25,73.14-1.43,99c-1.09,23.88-5.08,36.85-8.43,45.48a81.11,81.11,0,0,1-46.48,46.48c-8.63,3.35-21.6,7.34-45.48,8.43-25.82,1.18-33.57,1.43-99,1.43s-73.15-.25-99-1.43c-23.88-1.09-36.85-5.08-45.48-8.43A75.88,75.88,0,0,1,77,423.86,75.88,75.88,0,0,1,58.69,395.7c-3.35-8.63-7.34-21.6-8.43-45.48-1.18-25.83-1.43-33.57-1.43-99s0.25-73.14,1.43-99c1.09-23.88,5.08-36.85,8.43-45.48A75.88,75.88,0,0,1,77,78.64a75.88,75.88,0,0,1,28.16-18.32c8.63-3.35,21.6-7.34,45.48-8.43,25.83-1.18,33.57-1.43,99-1.43m0-44.13c-66.52,0-74.86.28-101,1.47s-43.87,5.33-59.45,11.38A120.06,120.06,0,0,0,45.81,47.44,120.06,120.06,0,0,0,17.56,90.82C11.5,106.4,7.36,124.2,6.17,150.27s-1.47,34.46-1.47,101,0.28,74.86,1.47,101,5.33,43.87,11.38,59.45a120.06,120.06,0,0,0,28.25,43.38,120.06,120.06,0,0,0,43.38,28.25c15.58,6.05,33.38,10.19,59.45,11.38s34.46,1.47,101,1.47,74.86-.28,101-1.47,43.87-5.33,59.45-11.38a125.24,125.24,0,0,0,71.63-71.63c6.05-15.58,10.19-33.38,11.38-59.45s1.47-34.46,1.47-101-0.28-74.86-1.47-101-5.33-43.87-11.38-59.45a120.06,120.06,0,0,0-28.25-43.38,120.06,120.06,0,0,0-43.38-28.25C394.47,13.13,376.67,9,350.6,7.8s-34.46-1.47-101-1.47h0Z" transform="translate(-4.7 -6.33)" /><path d="M249.62,125.48A125.77,125.77,0,1,0,375.39,251.25,125.77,125.77,0,0,0,249.62,125.48Zm0,207.41a81.64,81.64,0,1,1,81.64-81.64A81.64,81.64,0,0,1,249.62,332.89Z" transform="translate(-4.7 -6.33)"/><circle cx="375.66" cy="114.18" r="29.39" /></symbol><symbol id="icon-linkedin" viewBox="0 0 12 14"><path d="M2.727 4.883v7.742h-2.578v-7.742h2.578zM2.891 2.492q0.008 0.57-0.395 0.953t-1.059 0.383h-0.016q-0.641 0-1.031-0.383t-0.391-0.953q0-0.578 0.402-0.957t1.051-0.379 1.039 0.379 0.398 0.957zM12 8.187v4.437h-2.57v-4.141q0-0.82-0.316-1.285t-0.988-0.465q-0.492 0-0.824 0.27t-0.496 0.668q-0.086 0.234-0.086 0.633v4.32h-2.57q0.016-3.117 0.016-5.055t-0.008-2.313l-0.008-0.375h2.57v1.125h-0.016q0.156-0.25 0.32-0.438t0.441-0.406 0.68-0.34 0.895-0.121q1.336 0 2.148 0.887t0.813 2.598z"></path></symbol><symbol id="icon-heart" viewBox="0 0 34 30"><path d="M17,29.7 L16.4,29.2 C3.5,18.7 0,15 0,9 C0,4 4,0 9,0 C13.1,0 15.4,2.3 17,4.1 C18.6,2.3 20.9,0 25,0 C30,0 34,4 34,9 C34,15 30.5,18.7 17.6,29.2 L17,29.7 Z M9,2 C5.1,2 2,5.1 2,9 C2,14.1 5.2,17.5 17,27.1 C28.8,17.5 32,14.1 32,9 C32,5.1 28.9,2 25,2 C21.5,2 19.6,4.1 18.1,5.8 L17,7.1 L15.9,5.8 C14.4,4.1 12.5,2 9,2 Z" id="Shape"></path></symbol><symbol id="icon-arrow-right" viewBox="0 0 25.452 25.452"><path d="M4.471,24.929v-2.004l12.409-9.788c0.122-0.101,0.195-0.251,0.195-0.411c0-0.156-0.073-0.31-0.195-0.409L4.471,2.526V0.522c0-0.2,0.115-0.384,0.293-0.469c0.18-0.087,0.396-0.066,0.552,0.061l15.47,12.202c0.123,0.1,0.195,0.253,0.195,0.409c0,0.16-0.072,0.311-0.195,0.411L5.316,25.34c-0.155,0.125-0.372,0.147-0.552,0.061C4.586,25.315,4.471,25.13,4.471,24.929z"/></symbol><symbol id="icon-star" viewBox="0 0 48 48"><path fill="currentColor" d="M44,24c0,11.045-8.955,20-20,20S4,35.045,4,24S12.955,4,24,4S44,12.955,44,24z"/><path fill="#ffffff" d="M24,11l3.898,7.898l8.703,1.301l-6.301,6.102l1.5,8.699L24,30.898L16.199,35l1.5-8.699l-6.301-6.102  l8.703-1.301L24,11z"/></symbol><symbol id="icon-read" viewBox="0 0 32 32"><path fill="currentColor" d="M29,4H3C1.343,4,0,5.343,0,7v18c0,1.657,1.343,3,3,3h10c0,0.552,0.448,1,1,1h4c0.552,0,1-0.448,1-1h10  c1.657,0,3-1.343,3-3V7C32,5.343,30.657,4,29,4z M29,5v20H18.708c-0.618,0-1.236,0.146-1.789,0.422l-0.419,0.21V5H29z M15.5,5  v20.632l-0.419-0.21C14.528,25.146,13.91,25,13.292,25H3V5H15.5z M31,25c0,1.103-0.897,2-2,2H18v1h-4v-1H3c-1.103,0-2-0.897-2-2V7  c0-0.737,0.405-1.375,1-1.722V25c0,0.552,0.448,1,1,1h10.292c0.466,0,0.925,0.108,1.342,0.317l0.919,0.46  c0.141,0.07,0.294,0.106,0.447,0.106c0.153,0,0.306-0.035,0.447-0.106l0.919-0.46C17.783,26.108,18.242,26,18.708,26H29  c0.552,0,1-0.448,1-1V5.278C30.595,5.625,31,6.263,31,7V25z M6,12.5C6,12.224,6.224,12,6.5,12h5c0.276,0,0.5,0.224,0.5,0.5  S11.776,13,11.5,13h-5C6.224,13,6,12.776,6,12.5z M6,14.5C6,14.224,6.224,14,6.5,14h5c0.276,0,0.5,0.224,0.5,0.5S11.776,15,11.5,15  h-5C6.224,15,6,14.776,6,14.5z M6,16.5C6,16.224,6.224,16,6.5,16h5c0.276,0,0.5,0.224,0.5,0.5S11.776,17,11.5,17h-5  C6.224,17,6,16.776,6,16.5z M20,12.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,13,25.5,13h-5  C20.224,13,20,12.776,20,12.5z M20,14.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,15,25.5,15h-5  C20.224,15,20,14.776,20,14.5z M20,16.5c0-0.276,0.224-0.5,0.5-0.5h5c0.276,0,0.5,0.224,0.5,0.5S25.776,17,25.5,17h-5  C20.224,17,20,16.776,20,16.5z"></path></symbol><symbol id="icon-tistory" viewBox="0 0 24 24"><path d="M4 4h16v3h-6v13h-4V7H4V4z"/></symbol></defs></svg>
+
+        <header class="bar-header">
+    <a id="menu" role="button">
+        <svg id="open" class="icon-menu"><use xlink:href="#icon-menu"></use></svg>
+    </a>
+    <h1 class="logo">
+        <a href="/">
+            
+                somaz <span class="version">v3.1.2</span>
+            
+        </a>
+    </h1>
+    <a id="search" class="dosearch" role="button">
+        <svg class="icon-search"><use xlink:href="#icon-search"></use></svg>
+    </a>
+    <nav class="bar-links" aria-label="Author">
+        <a href="/resume/">Resume</a>
+        <a href="/career/">Career</a>
+        <a href="/portfolio/">Portfolio</a>
+    </nav>
+    
+        <a href="https://github.com/thiagorossener/jekflix-template" class="get-theme" role="button">
+            Get this theme!
+        </a>
+    
+</header>
+
+<div id="mask" class="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+    <nav id="navigation">
+      <h2>Menu</h2>
+      <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+    </nav>
+</aside>
+
+<div class="search-wrapper">
+    <div class="search-form">
+        <input type="text" class="search-field" placeholder="Search">
+        <svg class="icon-remove-sign"><use xlink:href="#icon-close"></use></svg>
+        <ul class="search-results search-list"></ul>
+    </div>
+</div>
+
+
+
+        <section class="post two-columns">
+            <article role="article" class="post-content">
+                <p class="post-info">
+                    
+                        <svg class="icon-calendar" id="date"><use xlink:href="#icon-calendar"></use></svg>
+                        <time class="date" datetime="2026-12-16T00:00:00+00:00">
+                            
+
+
+December 16, 2026
+
+                        </time>
+                    
+                    <svg id="clock" class="icon-clock"><use xlink:href="#icon-clock"></use></svg>
+                    <span>23 min to read</span>
+                </p>
+                <h1 class="post-title">Routing Around a Lossy Transit Path to Europe with Global Accelerator</h1>
+                <p class="post-subtitle">How an egress_path label and an STS control probe told path failures from service failures, what Global Accelerator measured against the direct path, and what moving a WireGuard tunnel and CI runner traffic took</p>
+
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/v1795145520/aws-global-accelerator-isp-transit-loss-duotone_lmfmco.png" alt="Routing Around a Lossy Transit Path to Europe with Global Accelerator" class="post-cover">
+                
+
+                <!-- Pagination links -->
+
+
+
+                <!-- Add your table of contents here -->
+
+
+                <p><br /></p>
+
+<hr />
+
+<h2 id="overview">Overview</h2>
+
+<p>Starting on November 16, 2026, connections from our office in Korea to the AWS Frankfurt Region (eu-central-1), and only those, kept dropping for 1 to 6 minutes at a time. The Seoul Region and domestic services were fine, and neither the office equipment nor AWS was at fault. The cause was the overseas transit path that leaves a domestic ISP for Europe, a stretch of network we had no way to fix. So we put AWS Global Accelerator (GA) in front of the existing ALB and moved traffic onto it in stages: the monitoring probes (the dead-man probe included), then the WireGuard tunnel, and finally the CI runner traffic. The service domain itself still uses the direct path that does not go through GA.</p>
+
+<p>This post walks through it in order: how the drops were narrowed down to a path failure, how GA was trialed without any downtime and what it measured, what came up when the WireGuard tunnel moved onto GA as well, and how we handled traffic in the opposite direction (AWS to the office), which GA cannot fix. Every figure was measured on the date given. The general comparison of CloudFront and Global Accelerator, with the full Terraform code, is in <a href="/category/aws/aws-cdn-cloudfront-global-accelerator/">AWS CDN Complete Analysis - CloudFront vs Global Accelerator</a>, so this post covers only what this case needed.</p>
+
+<p><br /></p>
+
+<h2 id="1-only-connections-to-the-europe-region-dropped">1. Only Connections to the Europe Region Dropped</h2>
+
+<h3 id="how-often-and-for-how-long">How often and for how long</h3>
+
+<p>These are the symptoms from 2026-11-16 to 11-19 (KST), before GA was added. Connections from the office to the Frankfurt Region dropped for 1 to 6 minutes and came back, over and over. The most common pattern was a 1- to 2-minute drop every 20 to 90 minutes.</p>
+
+<p>The Seoul Region and domestic services stayed healthy through every drop.</p>
+
+<h3 id="the-daily-trend-from-the-same-probes">The daily trend from the same probes</h3>
+
+<p>A trend only means something when it compares probes running under the same conditions. The table adds up, per day, the failed samples of the three 1-minute probes aimed at the Frankfurt Region.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 50%;">Date (KST)</th>
+      <th style="width: 50%;">Failed samples</th>
+    </tr>
+    <tr>
+      <td>2026-11-16</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <td>2026-11-17</td>
+      <td>33</td>
+    </tr>
+    <tr>
+      <td>2026-11-18</td>
+      <td>51</td>
+    </tr>
+  </table>
+  <div class="caption">Failed samples of the three 1-minute probes to Frankfurt, summed per day</div>
+</div>
+
+<p><br /></p>
+
+<p>Later dates are left out: a 15-second probe was added after that, and summing the same way would inflate the numbers. Over those three days, failed samples went from 3 to 51.</p>
+
+<p><br /></p>
+
+<h2 id="2-telling-a-service-failure-from-a-path-failure">2. Telling a Service Failure from a Path Failure</h2>
+
+<h3 id="an-egress_path-label-and-an-sts-control-probe">An egress_path label and an STS control probe</h3>
+
+<p>At first, every failed probe fired its own per-service alert. The alerts alone could not tell whether a service was down or the road to it was cut.</p>
+
+<p>So each Blackbox Exporter probe got an <code class="language-plaintext highlighter-rouge">egress_path</code> label naming the path its traffic leaves by. On the same path we added a control probe against the AWS STS endpoint, which has nothing to do with our services. When a service probe and the STS probe fail together, the problem is the path, not the service.</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">targets</span><span class="pi">:</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">service-health</span>
+    <span class="na">url</span><span class="pi">:</span> <span class="s">https://&lt;service domain&gt;/health</span>
+    <span class="na">additionalMetricsRelabels</span><span class="pi">:</span>
+      <span class="na">egress_path</span><span class="pi">:</span> <span class="s">aws-eu-central-1</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">eu-central-1-path-control</span>
+    <span class="na">url</span><span class="pi">:</span> <span class="s">https://sts.eu-central-1.amazonaws.com/</span>
+    <span class="na">module</span><span class="pi">:</span> <span class="s">http_any_response</span>
+    <span class="na">interval</span><span class="pi">:</span> <span class="s">15s</span>
+    <span class="na">additionalMetricsRelabels</span><span class="pi">:</span>
+      <span class="na">egress_path</span><span class="pi">:</span> <span class="s">aws-eu-central-1</span>
+</code></pre></div></div>
+
+<p>This is the target list of the blackbox-exporter Helm chart, where each target gets its labels through <code class="language-plaintext highlighter-rouge">additionalMetricsRelabels</code>. The STS control probe runs every 15 seconds and the other probes every minute.</p>
+
+<h3 id="one-alert-per-path">One alert per path</h3>
+
+<p>The path alert fires when two or more probes with the same <code class="language-plaintext highlighter-rouge">egress_path</code> have failed at least once in the last 5 minutes. <code class="language-plaintext highlighter-rouge">probe_success</code> is either 0 or 1, so <code class="language-plaintext highlighter-rouge">min_over_time(...[5m]) == 0</code> means at least one failed sample in those 5 minutes.</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">groups</span><span class="pi">:</span>
+  <span class="pi">-</span> <span class="na">name</span><span class="pi">:</span> <span class="s">egress-path</span>
+    <span class="na">rules</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="na">alert</span><span class="pi">:</span> <span class="s">EgressPathDegraded</span>
+        <span class="na">expr</span><span class="pi">:</span> <span class="s">count(min_over_time(probe_success{egress_path="aws-eu-central-1"}[5m]) == 0) &gt;= </span><span class="m">2</span>
+        <span class="na">for</span><span class="pi">:</span> <span class="s">2m</span>
+        <span class="na">keep_firing_for</span><span class="pi">:</span> <span class="s">15m</span>
+        <span class="na">labels</span><span class="pi">:</span>
+          <span class="na">severity</span><span class="pi">:</span> <span class="s">warning</span>
+</code></pre></div></div>
+
+<p>The condition has to hold for 2 minutes before the alert fires. <code class="language-plaintext highlighter-rouge">count()</code> drops every label, so the path alert carries no <code class="language-plaintext highlighter-rouge">egress_path</code>. The inhibit rule therefore does not compare labels between the two alerts; it names its targets directly, by alert name and <code class="language-plaintext highlighter-rouge">egress_path</code> value. The per-probe alerts and the dead-man alert, on the other hand, inherit <code class="language-plaintext highlighter-rouge">egress_path</code> from their probes, so while the path alert is firing they are suppressed and only the path alert arrives.</p>
+
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">inhibit_rules</span><span class="pi">:</span>
+  <span class="pi">-</span> <span class="na">source_matchers</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s">alertname="EgressPathDegraded"</span>
+    <span class="na">target_matchers</span><span class="pi">:</span>
+      <span class="pi">-</span> <span class="s">alertname=~"ProbeFailed|DeadManProbeFailed"</span>
+      <span class="pi">-</span> <span class="s">egress_path="aws-eu-central-1"</span>
+</code></pre></div></div>
+
+<p>The alert names in these two configs are examples.</p>
+
+<p>Because the drops repeated in short 1- to 2-minute bursts, the alert also kept flapping on and off. <code class="language-plaintext highlighter-rouge">keep_firing_for: 15m</code> (Prometheus 2.42 and later) keeps the alert firing for 15 minutes after the condition was last met, so a run of back-to-back drops becomes a single alert.</p>
+
+<p><br /></p>
+
+<h2 id="3-narrowing-the-loss-to-the-overseas-transit-path">3. Narrowing the Loss to the Overseas Transit Path</h2>
+
+<h3 id="comparing-endpoints-with-curl-every-15-seconds">Comparing endpoints with curl every 15 seconds</h3>
+
+<p>We now knew it was a path problem, but not whether it was the Frankfurt Region alone or the whole route to Europe. So starting at 10:47 KST on 2026-11-19, we called the production ALB and the STS endpoints in Frankfurt, Ireland, London and Seoul from the office, 24 times at 15-second intervals.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">for </span>i <span class="k">in</span> <span class="si">$(</span><span class="nb">seq </span>1 24<span class="si">)</span><span class="p">;</span> <span class="k">do
+  </span><span class="nv">line</span><span class="o">=</span><span class="s2">"</span><span class="si">$(</span><span class="nb">date</span> +%H:%M:%S<span class="si">)</span><span class="s2">"</span>
+  <span class="k">for </span>u <span class="k">in </span>https://&lt;service domain&gt;/health <span class="se">\</span>
+           https://sts.eu-central-1.amazonaws.com <span class="se">\</span>
+           https://sts.eu-west-1.amazonaws.com <span class="se">\</span>
+           https://sts.eu-west-2.amazonaws.com <span class="se">\</span>
+           https://sts.ap-northeast-2.amazonaws.com<span class="p">;</span> <span class="k">do
+    </span><span class="nv">r</span><span class="o">=</span><span class="si">$(</span>curl <span class="nt">-s</span> <span class="nt">-o</span> /dev/null <span class="nt">-m</span> 6 <span class="nt">-w</span> <span class="s1">'%{http_code}/%{time_connect}'</span> <span class="s2">"</span><span class="nv">$u</span><span class="s2">"</span><span class="si">)</span> <span class="o">||</span> <span class="nv">r</span><span class="o">=</span>FAIL
+    <span class="nv">line</span><span class="o">=</span><span class="s2">"</span><span class="nv">$line</span><span class="s2"> </span><span class="nv">$r</span><span class="s2">"</span>
+  <span class="k">done
+  </span><span class="nb">echo</span> <span class="s2">"</span><span class="nv">$line</span><span class="s2">"</span>
+  <span class="c"># on a Frankfurt failure: traceroute -n -w 2 -q 1 -m 25 sts.eu-central-1.amazonaws.com</span>
+  <span class="nb">sleep </span>15
+<span class="k">done</span>
+</code></pre></div></div>
+
+<p>This is the command we actually ran, with only the service address masked. The results:</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <tr>
+      <th>Endpoint</th>
+      <th>Failures</th>
+      <th>Time of failure (KST)</th>
+    </tr>
+    <tr>
+      <td>Frankfurt STS</td>
+      <td>1</td>
+      <td>10:48:35</td>
+    </tr>
+    <tr>
+      <td>Production ALB</td>
+      <td>1</td>
+      <td>10:49:43</td>
+    </tr>
+    <tr>
+      <td>London STS</td>
+      <td>1</td>
+      <td>10:52:55</td>
+    </tr>
+    <tr>
+      <td>Ireland STS</td>
+      <td>0</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>Seoul STS</td>
+      <td>0</td>
+      <td>-</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Connect time was about 7 to 50 ms to Seoul and about 260 to 330 ms to the European endpoints. Seoul stayed healthy, while failures hit STS, which is unrelated to our services, in more than one European region, so we read it as a problem with the whole route to Europe rather than with the office line as a whole or with one region.</p>
+
+<h3 id="traceroute-at-the-moment-of-failure">traceroute at the moment of failure</h3>
+
+<p>A traceroute run at the moment of a failure showed the path crossing the domestic ISP and then handing off to an overseas transit carrier. With the carriers and hostnames masked, the path looks like this:</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>office → domestic ISP → overseas transit carrier → AWS Frankfurt Region
+</code></pre></div></div>
+
+<p>Because it sent only one packet per hop (<code class="language-plaintext highlighter-rouge">-q 1</code>), though, a traceroute at the moment of failure could not show which hop dropped the packets. That takes a tool like mtr, which measures per-hop loss over a long period.</p>
+
+<p>We could not pin down the hop, but it was clear that packets were disappearing in the overseas transit stretch between the office equipment and AWS, not in either of them.</p>
+
+<p><br /></p>
+
+<div class="quote-box">
+  <p>The only thing we could do about that stretch was raise it with the ISP.</p>
+  <p>So we chose to keep our traffic off it instead.</p>
+</div>
+
+<p><br /></p>
+
+<h2 id="4-why-global-accelerator-rather-than-cloudfront">4. Why Global Accelerator Rather than CloudFront</h2>
+
+<p>The two usual ways to pull traffic onto the AWS network before it reaches the overseas transit path are CloudFront and Global Accelerator. The general comparison is in <a href="/category/aws/aws-cdn-cloudfront-global-accelerator/">the earlier post</a>; for this case, they differed on these points.</p>
+
+<p><br /></p>
+
+<div class="table-comparison-container">
+  <table class="table-comparison">
+    <thead>
+      <tr>
+        <th style="width: 30%;">Aspect</th>
+        <th style="width: 35%;">Global Accelerator</th>
+        <th style="width: 35%;">CloudFront</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Layer</td>
+        <td>L4 (TCP, UDP)</td>
+        <td>L7 (HTTP)</td>
+      </tr>
+      <tr>
+        <td>Cache</td>
+        <td>None</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>TLS</td>
+        <td>Passed through, terminated at the ALB</td>
+        <td>Terminated at the edge</td>
+      </tr>
+      <tr>
+        <td>Entry point</td>
+        <td>Two anycast static IPs</td>
+        <td>A domain</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>With client IP preservation turned on, GA carries the original source IP all the way to the ALB, so the source IP allowlist on the ALB keeps working as it is. GA also supports UDP, which later let us move the WireGuard tunnel the same way. And none of this traffic needed caching, so there was no reason to use CloudFront.</p>
+
+<p><br /></p>
+
+<h2 id="5-a-trial-setup-that-leaves-the-existing-path-alone">5. A Trial Setup That Leaves the Existing Path Alone</h2>
+
+<h3 id="the-existing-alb-as-a-ga-endpoint">The existing ALB as a GA endpoint</h3>
+
+<p>Instead of creating a new ALB, we registered the existing Frankfurt Region ALB as the GA endpoint, with client IP preservation on. GA accepts the client’s TCP connection at a nearby AWS edge and terminates it there, then opens a new connection from the edge to the endpoint over the AWS backbone. From the office, only the stretch up to a domestic edge crosses the public internet.</p>
+
+<p><br /></p>
+
+<div style="width: 100%; margin: 20px auto;">
+  <div class="mermaid">
+    flowchart LR
+      O["Office"] --&gt; ISP["Domestic ISP"]
+      ISP --&gt;|direct path| T["Overseas transit carrier"]
+      T --&gt; ALB["Frankfurt Region ALB"]
+      ISP --&gt;|GA path| E["AWS domestic edge"]
+      E --&gt;|AWS backbone| ALB
+      style T fill:#ffcdd2
+      style E fill:#a5d6a7
+  </div>
+</div>
+
+<div class="diagram-caption">
+  <p>The direct path crosses the overseas transit carrier; the GA path leaves the public internet at a domestic edge.</p>
+</div>
+
+<p><br /></p>
+
+<h3 id="a-comparison-probe-aimed-at-the-ga-static-ips">A comparison probe aimed at the GA static IPs</h3>
+
+<p>The service domain still uses the original direct path. We left user traffic alone and added a separate probe aimed at the GA static IPs, measuring it side by side with the direct path.</p>
+
+<p>Once results had built up, we moved the dead-man probe itself, the baseline for service monitoring, onto the GA path, and kept a separate 15-second probe aimed at the service domain on the direct path. With that direct-path probe still running, we can keep watching whether the transit path is still dropping.</p>
+
+<p><br /></p>
+
+<h2 id="6-measured-the-ga-path-against-the-direct-path">6. Measured: the GA Path Against the Direct Path</h2>
+
+<h3 id="tcp-connections-that-end-at-a-domestic-edge">TCP connections that end at a domestic edge</h3>
+
+<p>In the first measurement on 2026-11-19, TCP connect time went from 0.29 seconds to 0.005 seconds and total response time from 1.14 seconds to 0.91 seconds. The TCP connection is now set up at a domestic edge instead of in Frankfurt, so the connect time all but disappears. A traceroute to the GA static IPs shows only the hops inside Korea.</p>
+
+<div class="language-text highlighter-rouge"><div class="highlight"><pre class="highlight"><code>office → domestic ISP → AWS domestic edge → (AWS backbone) → Frankfurt Region ALB
+</code></pre></div></div>
+
+<h3 id="failed-samples-by-comparison-window">Failed samples by comparison window</h3>
+
+<p>For each of two windows, the table puts the failed samples of each probe over the same period side by side. Each probe collects at its own interval, so the sample counts differ and the rates are listed too. In window A the direct-path probe is the dead-man probe (1-minute interval) from before it moved to GA; in window B it is the separate 15-second probe aimed at the service domain.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 40%;">Window (KST)</th>
+      <th style="width: 35%;">Probe</th>
+      <th style="width: 25%;">Failed / total samples</th>
+    </tr>
+    <tr>
+      <td>A: 2026-11-19 12:04 to 14:10 (2 h 6 min)</td>
+      <td>GA path probe</td>
+      <td>0 / 504</td>
+    </tr>
+    <tr>
+      <td>A</td>
+      <td>Direct-path probe</td>
+      <td>3 / 126 (about 2.4%)</td>
+    </tr>
+    <tr>
+      <td>A</td>
+      <td>STS control probe</td>
+      <td>19 / 504 (about 3.8%)</td>
+    </tr>
+    <tr>
+      <td>B: 2026-11-19 16:34 to 11-20 10:21 (17.8 h)</td>
+      <td>Dead-man probe (through GA)</td>
+      <td>0 / 1068</td>
+    </tr>
+    <tr>
+      <td>B</td>
+      <td>WireGuard tunnel probe (through GA)</td>
+      <td>0 / 1068</td>
+    </tr>
+    <tr>
+      <td>B</td>
+      <td>Direct-path probe</td>
+      <td>111 / 4272 (about 2.6%)</td>
+    </tr>
+    <tr>
+      <td>B</td>
+      <td>STS control probe</td>
+      <td>83 / 4272 (about 1.9%)</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>Between 14:10 on 11-19 and 09:50 on 11-20, the path alert fired 12 times. Each time, the probes going through GA had zero failures: the direct path kept dropping, and the GA path never dropped once.</p>
+
+<h3 id="latency-at-p50-and-p95">Latency at p50 and p95</h3>
+
+<p>Latency collected from 14:10 on 11-19 onward:</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-modern">
+    <tr>
+      <th>Path</th>
+      <th>TCP connect p50</th>
+      <th>Total response p50</th>
+      <th>Total response p95</th>
+    </tr>
+    <tr>
+      <td>Through GA</td>
+      <td>0.004 s</td>
+      <td>0.91 s</td>
+      <td>1.01 s</td>
+    </tr>
+    <tr>
+      <td>Direct path</td>
+      <td>0.28 s</td>
+      <td>1.18 s</td>
+      <td>2.82 s</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>The gap at p95 is wider than the gap at p50. The direct path has a long tail of slow responses, while on the GA path p50 and p95 sit almost together.</p>
+
+<p>For the WireGuard tunnel probe (an HTTP request through the tunnel to an internal ALB), total response p50 went from 0.63 seconds to 0.50 seconds and connect time from 0.29 seconds to 0.23 seconds. Here the TCP connection runs inside the tunnel all the way to Frankfurt, so connect time does not fall to domestic-edge levels; it shrinks only by the stretch that moved onto the AWS backbone.</p>
+
+<p><br /></p>
+
+<h2 id="7-moving-the-wireguard-tunnel-onto-ga">7. Moving the WireGuard Tunnel onto GA</h2>
+
+<h3 id="a-udp-listener-and-an-endpoint-that-is-always-unhealthy">A UDP listener and an endpoint that is always UNHEALTHY</h3>
+
+<p>On 2026-11-19 we also moved the WireGuard tunnel between the office and AWS onto GA. We created a UDP listener in front of the WireGuard gateway EC2 instance on the AWS side, set client affinity to <code class="language-plaintext highlighter-rouge">SOURCE_IP</code>, with client IP preservation on (it is always on for an EC2 endpoint). <code class="language-plaintext highlighter-rouge">SOURCE_IP</code> picks the endpoint from two values, the source IP and the destination IP, so packets from the same office always reach the same endpoint.</p>
+
+<p>For an EC2 endpoint behind a UDP listener, GA sends a TCP health check to the listener port. The WireGuard gateway runs no TCP server on that port, so the endpoint always shows as UNHEALTHY. When no endpoint is healthy, GA sends traffic to all endpoints (fail open). With the gateway EC2 instance as the only endpoint in this setup, traffic still reaches it, so we left the UNHEALTHY status as it was.</p>
+
+<p>In the office WireGuard config, <code class="language-plaintext highlighter-rouge">Endpoint</code> now points at a GA static IP and <code class="language-plaintext highlighter-rouge">PersistentKeepalive</code> is 15 seconds. GA’s UDP idle timeout is 30 seconds and cannot be changed, so packets have to go out more often than that to keep the connection state on the GA side alive. The next section explains why <code class="language-plaintext highlighter-rouge">ListenPort</code> also changed in the config below.</p>
+
+<div class="language-ini highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nn">[Interface]</span><span class="w">
+</span><span class="py">ListenPort</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">&lt;new port&gt;</span>
+<span class="w">
+</span><span class="nn">[Peer]</span><span class="w">
+</span><span class="py">Endpoint</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">&lt;GA static IP&gt;:&lt;WireGuard port&gt;</span>
+<span class="py">PersistentKeepalive</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">15</span>
+</code></pre></div></div>
+
+<h3 id="wireguard-roaming-pulls-the-tunnel-back-to-the-direct-path">WireGuard roaming pulls the tunnel back to the direct path</h3>
+
+<p>At first we changed only <code class="language-plaintext highlighter-rouge">Endpoint</code> to the GA static IP, and the connection soon went back to the original direct path to the EIP. The cause is WireGuard roaming: on both sides, WireGuard updates the peer’s address (its endpoint) to wherever the most recent authenticated packet came from.</p>
+
+<p>The office’s source port had not changed, so the AWS-side gateway kept replying to the address of the existing direct-path session. The office WireGuard received those replies and updated the peer address back to the EIP. The <code class="language-plaintext highlighter-rouge">Endpoint</code> in the config file is only a starting value, and this is how it gets overwritten.</p>
+
+<p>Once the office-side <code class="language-plaintext highlighter-rouge">ListenPort</code> changed as well, the new source port no longer matched the existing session, and the connection came up through GA alone. The AWS-side WireGuard follows the address of incoming packets, so nothing in its config changed.</p>
+
+<p><br /></p>
+
+<h2 id="8-aws-to-office-traffic-that-ga-cannot-reroute">8. AWS-to-Office Traffic That GA Cannot Reroute</h2>
+
+<h3 id="no-response-errors-from-the-ci-runners">No-response errors from the CI runners</h3>
+
+<p>On 2026-11-20 one remaining problem surfaced. The CI runners in the Frankfurt Region EKS cluster were reaching the office GitLab over the public internet. That route went through the office’s dynamic DNS address and port forwarding on the office router, so the AWS-to-office direction crossed the same overseas transit path.</p>
+
+<p>GA is a service that sits in front of AWS endpoints. It does nothing for traffic that starts inside AWS and leaves for a destination outside AWS.</p>
+
+<p>The evidence was in the runner metric <code class="language-plaintext highlighter-rouge">gitlab_runner_api_request_statuses_total</code>. In the 18 hours after the tunnel moved to GA, it recorded 42 API requests with status <code class="language-plaintext highlighter-rouge">-1</code> (no response), at times that matched the windows in which the path alert fired. The runner alert, which needs 15 minutes of sustained failure, never fired once, because each drop was shorter than 15 minutes.</p>
+
+<h3 id="three-changes-to-send-runner-traffic-through-the-tunnel">Three changes to send runner traffic through the tunnel</h3>
+
+<p>The fix was to point the runners at GitLab’s internal office address (<code class="language-plaintext highlighter-rouge">&lt;GitLab internal address&gt;</code>), so runner traffic goes through the WireGuard tunnel, which now rides GA. Changing the address alone did not work; three places had to change.</p>
+
+<p><br /></p>
+
+<div class="table-container">
+  <table class="table-beauty">
+    <tr>
+      <th style="width: 24%;">Where</th>
+      <th style="width: 43%;">Before</th>
+      <th style="width: 33%;">Change</th>
+    </tr>
+    <tr>
+      <td>AWS gateway security group</td>
+      <td>No rule allowing TCP 80 from <code>&lt;VPC CIDR&gt;</code> (only replies to connections the office started got through)</td>
+      <td>Allow inbound TCP 80 from <code>&lt;VPC CIDR&gt;</code></td>
+    </tr>
+    <tr>
+      <td>Office VPN host FORWARD</td>
+      <td>Policy DROP; only connections the office started, and their replies, allowed</td>
+      <td>Allow only VPC to GitLab:80</td>
+    </tr>
+    <tr>
+      <td>Office VPN host NAT</td>
+      <td>None</td>
+      <td>SNAT for that flow</td>
+    </tr>
+  </table>
+</div>
+
+<p><br /></p>
+
+<p>An inbound security group rule cannot match on the destination. So the AWS side allows traffic by source and port only, and the office-side FORWARD rule narrows the destination down to GitLab alone.</p>
+
+<p>SNAT is there for the return path. Without it, packets reach GitLab still carrying their VPC source address, and GitLab sends replies to that address through its default gateway, the office router. Requests and replies then travel different routes, an asymmetric path, and the router, which never saw the SYN for that connection, may drop the replies. Rewriting the source to the VPN host’s address brings the replies straight back to the VPN host.</p>
+
+<p>The rules went into the wg-quick config of both office VPN hosts (active/standby) as <code class="language-plaintext highlighter-rouge">PostUp</code> lines. <code class="language-plaintext highlighter-rouge">%i</code> is replaced with the tunnel interface name, and the matching <code class="language-plaintext highlighter-rouge">PostDown</code> lines remove the same rules.</p>
+
+<div class="language-ini highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="py">PostUp</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">iptables -I FORWARD -i %i -s &lt;VPC CIDR&gt; -d &lt;GitLab internal address&gt;/32 -p tcp --dport 80 -j ACCEPT</span>
+<span class="py">PostUp</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s">iptables -t nat -A POSTROUTING -s &lt;VPC CIDR&gt; -d &lt;GitLab internal address&gt;/32 -p tcp --dport 80 -j MASQUERADE</span>
+</code></pre></div></div>
+
+<p>On the VPN host, conntrack reverses the SNAT on GitLab’s reply, which then leaves through the tunnel interface. The existing rule that allows traffic from the office LAN into the tunnel (<code class="language-plaintext highlighter-rouge">-s &lt;office LAN&gt; -o &lt;tunnel interface&gt; -j ACCEPT</code>) lets that reply through.</p>
+
+<p>Three requests to the new address from inside a runner Pod all returned HTTP 200, and the runner passed GitLab verification (<code class="language-plaintext highlighter-rouge">Verifying runner</code>) again on startup.</p>
+
+<h3 id="what-the-first-path-alert-window-after-the-switch-showed">What the first path alert window after the switch showed</h3>
+
+<p>In the roughly 75 hours after runner traffic moved into the tunnel (2026-11-20 11:08 to 2026-11-23 14:18 KST), the path alert fired once, from 2026-11-21 02:49 to 03:06 KST. During that alert window, the runners completed all 720 API requests successfully and recorded zero <code class="language-plaintext highlighter-rouge">status="-1"</code> (no response) errors, in contrast to the 42 errors seen in the 18 hours before the switch.</p>
+
+<p>This measurement covers only that alert window. Because the sample so far is just a single alert, we will keep watching how the runners behave during future path alerts.</p>
+
+<p><br /></p>
+
+<h2 id="9-cost-and-terraform-gotchas">9. Cost and Terraform Gotchas</h2>
+
+<h3 id="pricing-at-the-time-of-writing">Pricing at the time of writing</h3>
+
+<p>Pricing checked through the AWS Pricing API on 2026-11-19:</p>
+
+<ul>
+  <li>Fixed fee: $0.025 per hour, about $18.25 a month</li>
+  <li>Data transfer premium: charged only in the dominant direction of traffic between Korea and Europe; in this setup, the rate for that direction is $0.035/GB</li>
+</ul>
+
+<p>With only the ALB behind GA, the measured traffic, scaled to a month, came to under 3 GB, so at that point the fixed fee was effectively the whole cost. The WireGuard tunnel traffic now goes through GA as well, and so does the CI traffic since the runners moved, so the data transfer premium grows accordingly.</p>
+
+<h3 id="four-things-terraform-tripped-on">Four things Terraform tripped on</h3>
+
+<p><br /></p>
+
+<div class="info-box info-box-warning-not-check">
+  <strong>Before you apply</strong>
+  <ul>
+    <li>The GA API exists only in us-west-2. Even with the endpoint in Frankfurt, GA resources have to be created through a us-west-2 provider alias.</li>
+    <li>The ALB is managed by the AWS Load Balancer Controller, so Terraform does not create it; <code>data "aws_lb"</code> looks it up by name to get its ARN.</li>
+    <li>With client IP preservation on, GA creates a security group named <code>GlobalAccelerator</code> in the VPC. Terraform did not create it, so destroy does not remove it. If it is left behind, deleting the VPC can fail with <code>DependencyViolation</code>, so check for it first if you plan to delete the VPC too.</li>
+    <li>Creating the endpoint group took about 7 minutes. Even if apply looks stuck, wait it out.</li>
+  </ul>
+</div>
+
+<p><br /></p>
+
+<div class="language-hcl highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nx">provider</span> <span class="s2">"aws"</span> <span class="p">{</span>
+  <span class="nx">alias</span>  <span class="o">=</span> <span class="s2">"ga"</span>
+  <span class="nx">region</span> <span class="o">=</span> <span class="s2">"us-west-2"</span>
+<span class="p">}</span>
+
+<span class="nx">data</span> <span class="s2">"aws_lb"</span> <span class="s2">"service"</span> <span class="p">{</span>
+  <span class="nx">name</span> <span class="o">=</span> <span class="s2">"&lt;ALB name&gt;"</span>
+<span class="p">}</span>
+
+<span class="nx">resource</span> <span class="s2">"aws_globalaccelerator_endpoint_group"</span> <span class="s2">"eu"</span> <span class="p">{</span>
+  <span class="nx">provider</span>              <span class="o">=</span> <span class="nx">aws</span><span class="p">.</span><span class="nx">ga</span>
+  <span class="nx">listener_arn</span>          <span class="o">=</span> <span class="nx">aws_globalaccelerator_listener</span><span class="p">.</span><span class="nx">tcp</span><span class="p">.</span><span class="nx">arn</span>
+  <span class="nx">endpoint_group_region</span> <span class="o">=</span> <span class="s2">"eu-central-1"</span>
+
+  <span class="nx">endpoint_configuration</span> <span class="p">{</span>
+    <span class="nx">endpoint_id</span>                    <span class="o">=</span> <span class="nx">data</span><span class="p">.</span><span class="nx">aws_lb</span><span class="p">.</span><span class="nx">service</span><span class="p">.</span><span class="nx">arn</span>
+    <span class="nx">client_ip_preservation_enabled</span> <span class="o">=</span> <span class="kc">true</span>
+  <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div></div>
+
+<p>The point of this code is that <code class="language-plaintext highlighter-rouge">data "aws_lb"</code> is looked up with the default provider (the Frankfurt Region), while only the endpoint group is created through the us-west-2 alias. The accelerator and listener resources are left out.</p>
+
+<p><br /></p>
+
+<h2 id="conclusion">Conclusion</h2>
+
+<p>These drops came from neither the services, nor AWS, nor the office equipment, but from the domestic ISP’s overseas transit path. The <code class="language-plaintext highlighter-rouge">egress_path</code> label and an STS control probe unrelated to the services separated service failures from path failures, and the 15-second comparison and traceroute narrowed the cause down to the overseas transit path to Europe.</p>
+
+<p>Global Accelerator was the way to pull traffic onto the AWS backbone before it reached that path. We left the service domain’s direct path in place and started with a comparison probe, and over the 17.8-hour comparison window from 2026-11-19 to 11-20 the probes going through GA had zero failures. The monitoring probes and the WireGuard tunnel were already going through GA during that window; the CI runner traffic moved afterwards. The WireGuard tunnel could move because GA supports UDP, but changing only <code class="language-plaintext highlighter-rouge">Endpoint</code> lets roaming pull it back to the direct path, so <code class="language-plaintext highlighter-rouge">ListenPort</code> had to change as well.</p>
+
+<p>There is also a direction GA cannot reroute. GA plays no part in traffic leaving AWS for somewhere outside it, so the CI runner traffic was routed into the tunnel that rides GA. In the roughly 75 hours after the switch, the path alert fired once, and the runners had zero no-response errors during that alert. Because the sample is still just one alert, we will keep watching the runners. If you see similar symptoms, start by working out which direction and which stretch of the path is dropping.</p>
+
+<p><br /></p>
+
+<hr />
+
+<h2 id="references">References</h2>
+
+<ul>
+  <li><a href="/category/aws/aws-cdn-cloudfront-global-accelerator/">AWS CDN Complete Analysis - CloudFront vs Global Accelerator</a></li>
+  <li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html">How AWS Global Accelerator works</a></li>
+  <li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/preserve-client-ip-address.html">Preserve client IP addresses in AWS Global Accelerator</a></li>
+  <li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html">Ensure health check access for your accelerator</a></li>
+  <li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/about-listeners-client-affinity.html">How client affinity works in Global Accelerator</a></li>
+  <li><a href="https://docs.aws.amazon.com/global-accelerator/latest/api/Welcome.html">AWS Global Accelerator API Reference</a></li>
+  <li><a href="https://aws.amazon.com/global-accelerator/pricing/">AWS Global Accelerator pricing</a></li>
+  <li><a href="https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/globalaccelerator_endpoint_group">Terraform: aws_globalaccelerator_endpoint_group</a></li>
+  <li><a href="https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/lb">Terraform: aws_lb data source</a></li>
+  <li><a href="https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/">Prometheus: Alerting rules</a></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/configuration/">Alertmanager: Configuration</a></li>
+  <li><a href="https://github.com/prometheus/blackbox_exporter">prometheus/blackbox_exporter</a></li>
+  <li><a href="https://www.wireguard.com/">WireGuard: fast, modern, secure VPN tunnel</a></li>
+  <li><a href="https://man7.org/linux/man-pages/man8/wg.8.html">wg(8) - Linux manual page</a></li>
+</ul>
+
+
+                <!-- Pagination links -->
+
+
+            </article>
+
+            
+                <aside class="see-also">
+                    <h2>See also</h2>
+                    <ul>
+                        
+                        
+                        
+                            <li>
+                                <a href="/category/openstack/openstack-kuryr/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767852260/openstack-kuryr-1_yat2om.png" alt="Deep Dive into OpenStack Kuryr">
+                                    
+                                    <h3>Deep Dive into OpenStack Kuryr</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/kubernetes/kagent/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1767761956/kagent-1_ea3qjm.png" alt="Kagent: Bringing AI Agents to Kubernetes!">
+                                    
+                                    <h3>Kagent: Bringing AI Agents to Kubernetes!</h3>
+                                </a>
+                            </li>
+                        
+                            <li>
+                                <a href="/category/cs/cloud-computing/">
+                                    
+                                        <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1737020331/cloud-computing_lv73um.png" alt="Cloud Computing">
+                                    
+                                    <h3>Cloud Computing</h3>
+                                </a>
+                            </li>
+                        
+                    </ul>
+                </aside>
+            
+
+        </section>
+
+        <!-- Add time bar only for pages without pagination -->
+        
+            <div class="time-bar" data-minutes="23">
+    <span class="time-completed"></span>
+    <span class="time-remaining"></span>
+    <div class="bar">
+        <span class="completed" style="width:0%;"></span>
+        <span class="remaining" style="width:100%;"></span>
+    </div>
+</div>
+
+            <button class="toggle-preview" onclick="togglePreview()">
+    <span>Hide Preview ▼</span>
+</button>
+
+<div id="recommendationSection" class="recommendation">
+    <div class="message">
+        <strong>Why don't you read something next?</strong>
+        <div>
+            <button>
+                <svg><use xlink:href="#icon-arrow-right"></use></svg>
+                <span>Go back to top</span>
+            </button>
+        </div>
+    </div>
+    <div id="previewSection" class="preview-section">
+        
+        <a href="/category/aws/aws-direct-connect-vpn-backup-routing/" class="post-preview">
+            <div class="image">
+                
+                    <img src="https://res.cloudinary.com/dkcm26aem/image/upload/f_auto,q_auto,c_limit,w_1600/c_scale,w_380/v1795066223/aws-direct-connect-vpn-backup-routing-gradient_m0natt.png" alt="Direct Connect Primary, VPN Backup: Route Priority on VGW and TGW">
+                
+            </div>
+            <h3 class="title">Direct Connect Primary, VPN Backup: Route Priority on VGW and TGW</h3>
+        </a>
+    </div>
+</div>
+
+<style>
+.toggle-preview {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.toggle-preview:hover {
+    background: #444;
+}
+
+.toggle-preview.visible {
+    opacity: 1;
+}
+
+.recommendation {
+    margin-top: 1000px;
+    display: block;
+    transition: all 0.3s ease;
+}
+
+.recommendation.hidden {
+    display: none;
+}
+
+.hide-preview {
+    margin-left: 10px;
+    background: none;
+    border: 1px solid #666;
+    color: #666;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hide-preview:hover {
+    background: #f0f0f0;
+}
+
+.preview-section {
+    max-height: 1000px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.preview-section.hidden {
+    max-height: 0;
+}
+</style>
+
+<script>
+function togglePreview() {
+    const recommendation = document.getElementById('recommendationSection');
+    const button = document.querySelector('.toggle-preview span');
+    
+    if (recommendation.classList.contains('hidden')) {
+        recommendation.classList.remove('hidden');
+        button.textContent = 'Hide Preview ▼';
+    } else {
+        recommendation.classList.add('hidden');
+        button.textContent = 'Show Preview ▲';
+    }
+}
+
+window.addEventListener('scroll', function() {
+    const toggleButton = document.querySelector('.toggle-preview');
+    const recommendation = document.getElementById('recommendationSection');
+    const rect = recommendation.getBoundingClientRect();
+    
+    if (rect.top <= window.innerHeight) {
+        toggleButton.classList.add('visible');
+    } else {
+        toggleButton.classList.remove('visible');
+    }
+});
+</script>
+
+        
+
+        <!-- Show modal if the post is the last one -->
+        
+
+        <!-- Show modal before user leaves the page -->
+        
+
+        <!-- Add your newsletter subscription form here -->
+
+        <section class="share">
+    <h3>Share</h3>
+    <a aria-label="Share on Twitter" href="https://twitter.com/intent/tweet?text=&quot;Connections from an office in Korea to AWS Frankfurt kept dropping for 1 to 6 minutes on an overseas transit path. This post traces the loss there, moves probes and a WireGuard tunnel onto Global Accelerator, where probes never failed in 17.8 hours, and sends CI runners through that tunnel.&quot;%20https://somaz.blog/category/network/aws-global-accelerator-isp-transit-loss/%20via%20&#64;&hashtags=global-accelerator,wireguard,packet-loss,aws,alb,blackbox-exporter,traceroute,networking,troubleshooting,terraform,cloudfront"
+    onclick="window.open(this.href, 'twitter-share', 'width=550,height=235');return false;" title="Share on Twitter">
+        <svg class="icon icon-twitter"><use xlink:href="#icon-twitter"></use></svg>
+    </a>
+    <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u=https://somaz.blog/category/network/aws-global-accelerator-isp-transit-loss/"
+    onclick="window.open(this.href, 'facebook-share','width=580,height=296');return false;" title="Share on Facebook">
+        <svg class="icon icon-facebook"><use xlink:href="#icon-facebook"></use></svg>
+    </a>
+</section>
+
+        
+
+  <section class="author">
+    <div class="details">
+      
+        <img class="img-rounded" src="/assets/img/uploads/profile-400.jpg" alt="Somaz">
+      
+      <p class="def">Author</p>
+      <h3 class="name">
+        <a href="/authors/somaz/">Somaz</a>
+      </h3>
+      <p class="desc">DevOps engineer focused on cloud infrastructure and automation</p>
+      <p>
+        
+          <a href="https://github.com/somaz94" title="Github">
+            <svg><use xlink:href="#icon-github"></use></svg>
+          </a>
+        
+        
+        
+        
+        
+        
+          <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+            <svg><use xlink:href="#icon-linkedin"></use></svg>
+          </a>
+        
+        
+          <a href="https://somaz.tistory.com" title="Tistory">
+            <svg><use xlink:href="#icon-tistory"></use></svg>
+          </a>
+        
+      </p>
+    </div>
+  </section>
+
+
+
+        
+
+<section class="comments">
+    <h3>Comments</h3>
+    <div id="disqus_thread"></div>
+</section>
+<script type="text/javascript">
+    var disqus_loaded = false;
+
+    function load_disqus()
+    {
+        disqus_loaded = true;
+        var disqus_shortname = 'https-somaz94-github-io';
+        var disqus_title = '';
+        var disqus_url = '/category/network/aws-global-accelerator-isp-transit-loss/';
+        var dsq = document.createElement('script'); dsq.type = 'text/javascript'; dsq.async = true;
+        dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+        (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        var ldr = document.getElementById('disqus_loader');
+    };
+    window.onscroll = function(e) {
+        if ((window.innerHeight + window.scrollY) >= (document.body.offsetHeight - 800)) {
+            //hit bottom of page
+            if (disqus_loaded==false)
+                load_disqus()
+        }
+    };
+</script>
+
+
+
+        <footer>
+    <p>
+      
+        <a href="https://github.com/somaz94" title="Github">
+          <svg><use xlink:href="#icon-github"></use></svg>
+        </a>
+      
+      
+      
+      
+      
+      
+        <a href="https://www.linkedin.com/in/somaz" title="LinkedIn">
+          <svg><use xlink:href="#icon-linkedin"></use></svg>
+        </a>
+      
+      
+        <a href="https://somaz.tistory.com" title="Tistory">
+          <svg><use xlink:href="#icon-tistory"></use></svg>
+        </a>
+      
+    </p>
+
+    <ul>
+  
+    
+      <li>
+        <a href="https://somaz.blog/">Home</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/about/">About</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/category/">Category</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/tools/">Tools</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/contact/">Contact</a>
+      </li>
+    
+  
+    
+      <li>
+        <a href="https://somaz.blog/feed.xml">Feed</a>
+      </li>
+    
+  
+</ul>
+
+
+    <p>
+      <a href="https://somaz.blog/sitemap.xml" title="sitemap">Sitemap</a> |
+      <a href="https://somaz.blog/privacy-policy" title="Privacy Policy">Privacy Policy</a>
+    </p>
+
+    <p>
+      <span>Somaz Tech Blog</span> <svg class="love"><use xlink:href="#icon-heart"></use></svg>
+    </p>
+
+    <p class="copyright">
+      &copy; Somaz. All rights reserved.<br />
+      Articles may not be reproduced or redistributed without permission.
+      Code samples are free to use.
+    </p>
+</footer>
+
+
+
+
+
+
+
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://somaz.blog/#organization",
+  "name": "somaz",
+  "description": "DevOps engineer's tech blog.",
+  "url": "https://somaz.blog/",
+  "logo": {
+      "@type": "ImageObject",
+      "url": "https://somaz.blog/assets/img/icons/mediumtile.png",
+      "width": 600,
+      "height": 315
+  },
+  "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+</script>
+
+<!-- Include the website scripts -->
+<script src="/assets/js/scripts.min.js"></script>
+
+<!-- Include extra scripts -->
+
+
+        
+        
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            "headline": "Routing Around a Lossy Transit Path to Europe with Global Accelerator",
+            "alternativeHeadline": "How an egress_path label and an STS control probe told path failures from service failures, what Global Accelerator measured against the direct path, and what moving a WireGuard tunnel and CI runner traffic took",
+            "description": "Connections from an office in Korea to AWS Frankfurt kept dropping for 1 to 6 minutes on an overseas transit path. This post traces the loss there, moves probes and a WireGuard tunnel onto Global Accelerator, where probes never failed in 17.8 hours, and sends CI runners through that tunnel.",
+            "image": "https://res.cloudinary.com/dkcm26aem/image/upload/v1795145520/aws-global-accelerator-isp-transit-loss-duotone_lmfmco.png",
+            "url": "https://somaz.blog/category/network/aws-global-accelerator-isp-transit-loss/",
+            "mainEntityOfPage": "https://somaz.blog/category/network/aws-global-accelerator-isp-transit-loss/",
+            "articleBody": "Overview Starting on November 16, 2026, connections from our office in Korea to the AWS Frankfurt Region (eu-central-1), and only those, kept dropping for 1 to 6 minutes at a time. The Seoul Region and domestic services were fine, and neither the office equipment nor AWS was at fault. The cause was the overseas transit path that leaves a domestic ISP for Europe, a stretch of network we had no way to fix. So we put AWS Global Accelerator (GA) in front of the existing ALB and moved traffic onto it in stages: the monitoring probes (the dead-man probe included), then the WireGuard tunnel, and finally the CI runner traffic. The service domain itself still uses the direct path that does not go through GA. This post walks through it in order: how the drops were narrowed down to a path failure, how GA was trialed without any downtime and what it measured, what came up when the WireGuard tunnel moved onto GA as well, and how we handled traffic in the opposite direction (AWS to the office), which GA cannot fix. Every figure was measured on the date given. The general comparison of CloudFront and Global Accelerator, with the full Terraform code, is in AWS CDN Complete Analysis - CloudFront vs Global Accelerator, so this post covers only what this case needed. 1. Only Connections to the Europe Region Dropped How often and for how long These are the symptoms from 2026-11-16 to 11-19 (KST), before GA was added. Connections from the office to the Frankfurt Region dropped for 1 to 6 minutes and came back, over and over. The most common pattern was a 1- to 2-minute drop every 20 to 90 minutes. The Seoul Region and domestic services stayed healthy through every drop. The daily trend from the same probes A trend only means something when it compares probes running under the same conditions. The table adds up, per day, the failed samples of the three 1-minute probes aimed at the Frankfurt Region. Date (KST) Failed samples 2026-11-16 3 2026-11-17 33 2026-11-18 51 Failed samples of the three 1-minute probes to Frankfurt, summed per day Later dates are left out: a 15-second probe was added after that, and summing the same way would inflate the numbers. Over those three days, failed samples went from 3 to 51. 2. Telling a Service Failure from a Path Failure An egress_path label and an STS control probe At first, every failed probe fired its own per-service alert. The alerts alone could not tell whether a service was down or the road to it was cut. So each Blackbox Exporter probe got an egress_path label naming the path its traffic leaves by. On the same path we added a control probe against the AWS STS endpoint, which has nothing to do with our services. When a service probe and the STS probe fail together, the problem is the path, not the service. targets: - name: service-health url: https://&lt;service domain&gt;/health additionalMetricsRelabels: egress_path: aws-eu-central-1 - name: eu-central-1-path-control url: https://sts.eu-central-1.amazonaws.com/ module: http_any_response interval: 15s additionalMetricsRelabels: egress_path: aws-eu-central-1 This is the target list of the blackbox-exporter Helm chart, where each target gets its labels through additionalMetricsRelabels. The STS control probe runs every 15 seconds and the other probes every minute. One alert per path The path alert fires when two or more probes with the same egress_path have failed at least once in the last 5 minutes. probe_success is either 0 or 1, so min_over_time(...[5m]) == 0 means at least one failed sample in those 5 minutes. groups: - name: egress-path rules: - alert: EgressPathDegraded expr: count(min_over_time(probe_success{egress_path=\"aws-eu-central-1\"}[5m]) == 0) &gt;= 2 for: 2m keep_firing_for: 15m labels: severity: warning The condition has to hold for 2 minutes before the alert fires. count() drops every label, so the path alert carries no egress_path. The inhibit rule therefore does not compare labels between the two alerts; it names its targets directly, by alert name and egress_path value. The per-probe alerts and the dead-man alert, on the other hand, inherit egress_path from their probes, so while the path alert is firing they are suppressed and only the path alert arrives. inhibit_rules: - source_matchers: - alertname=\"EgressPathDegraded\" target_matchers: - alertname=~\"ProbeFailed|DeadManProbeFailed\" - egress_path=\"aws-eu-central-1\" The alert names in these two configs are examples. Because the drops repeated in short 1- to 2-minute bursts, the alert also kept flapping on and off. keep_firing_for: 15m (Prometheus 2.42 and later) keeps the alert firing for 15 minutes after the condition was last met, so a run of back-to-back drops becomes a single alert. 3. Narrowing the Loss to the Overseas Transit Path Comparing endpoints with curl every 15 seconds We now knew it was a path problem, but not whether it was the Frankfurt Region alone or the whole route to Europe. So starting at 10:47 KST on 2026-11-19, we called the production ALB and the STS endpoints in Frankfurt, Ireland, London and Seoul from the office, 24 times at 15-second intervals. for i in $(seq 1 24); do line=\"$(date +%H:%M:%S)\" for u in https://&lt;service domain&gt;/health \\ https://sts.eu-central-1.amazonaws.com \\ https://sts.eu-west-1.amazonaws.com \\ https://sts.eu-west-2.amazonaws.com \\ https://sts.ap-northeast-2.amazonaws.com; do r=$(curl -s -o /dev/null -m 6 -w '%{http_code}/%{time_connect}' \"$u\") || r=FAIL line=\"$line $r\" done echo \"$line\" # on a Frankfurt failure: traceroute -n -w 2 -q 1 -m 25 sts.eu-central-1.amazonaws.com sleep 15 done This is the command we actually ran, with only the service address masked. The results: Endpoint Failures Time of failure (KST) Frankfurt STS 1 10:48:35 Production ALB 1 10:49:43 London STS 1 10:52:55 Ireland STS 0 - Seoul STS 0 - Connect time was about 7 to 50 ms to Seoul and about 260 to 330 ms to the European endpoints. Seoul stayed healthy, while failures hit STS, which is unrelated to our services, in more than one European region, so we read it as a problem with the whole route to Europe rather than with the office line as a whole or with one region. traceroute at the moment of failure A traceroute run at the moment of a failure showed the path crossing the domestic ISP and then handing off to an overseas transit carrier. With the carriers and hostnames masked, the path looks like this: office → domestic ISP → overseas transit carrier → AWS Frankfurt Region Because it sent only one packet per hop (-q 1), though, a traceroute at the moment of failure could not show which hop dropped the packets. That takes a tool like mtr, which measures per-hop loss over a long period. We could not pin down the hop, but it was clear that packets were disappearing in the overseas transit stretch between the office equipment and AWS, not in either of them. The only thing we could do about that stretch was raise it with the ISP. So we chose to keep our traffic off it instead. 4. Why Global Accelerator Rather than CloudFront The two usual ways to pull traffic onto the AWS network before it reaches the overseas transit path are CloudFront and Global Accelerator. The general comparison is in the earlier post; for this case, they differed on these points. Aspect Global Accelerator CloudFront Layer L4 (TCP, UDP) L7 (HTTP) Cache None Yes TLS Passed through, terminated at the ALB Terminated at the edge Entry point Two anycast static IPs A domain With client IP preservation turned on, GA carries the original source IP all the way to the ALB, so the source IP allowlist on the ALB keeps working as it is. GA also supports UDP, which later let us move the WireGuard tunnel the same way. And none of this traffic needed caching, so there was no reason to use CloudFront. 5. A Trial Setup That Leaves the Existing Path Alone The existing ALB as a GA endpoint Instead of creating a new ALB, we registered the existing Frankfurt Region ALB as the GA endpoint, with client IP preservation on. GA accepts the client’s TCP connection at a nearby AWS edge and terminates it there, then opens a new connection from the edge to the endpoint over the AWS backbone. From the office, only the stretch up to a domestic edge crosses the public internet. flowchart LR O[\"Office\"] --&gt; ISP[\"Domestic ISP\"] ISP --&gt;|direct path| T[\"Overseas transit carrier\"] T --&gt; ALB[\"Frankfurt Region ALB\"] ISP --&gt;|GA path| E[\"AWS domestic edge\"] E --&gt;|AWS backbone| ALB style T fill:#ffcdd2 style E fill:#a5d6a7 The direct path crosses the overseas transit carrier; the GA path leaves the public internet at a domestic edge. A comparison probe aimed at the GA static IPs The service domain still uses the original direct path. We left user traffic alone and added a separate probe aimed at the GA static IPs, measuring it side by side with the direct path. Once results had built up, we moved the dead-man probe itself, the baseline for service monitoring, onto the GA path, and kept a separate 15-second probe aimed at the service domain on the direct path. With that direct-path probe still running, we can keep watching whether the transit path is still dropping. 6. Measured: the GA Path Against the Direct Path TCP connections that end at a domestic edge In the first measurement on 2026-11-19, TCP connect time went from 0.29 seconds to 0.005 seconds and total response time from 1.14 seconds to 0.91 seconds. The TCP connection is now set up at a domestic edge instead of in Frankfurt, so the connect time all but disappears. A traceroute to the GA static IPs shows only the hops inside Korea. office → domestic ISP → AWS domestic edge → (AWS backbone) → Frankfurt Region ALB Failed samples by comparison window For each of two windows, the table puts the failed samples of each probe over the same period side by side. Each probe collects at its own interval, so the sample counts differ and the rates are listed too. In window A the direct-path probe is the dead-man probe (1-minute interval) from before it moved to GA; in window B it is the separate 15-second probe aimed at the service domain. Window (KST) Probe Failed / total samples A: 2026-11-19 12:04 to 14:10 (2 h 6 min) GA path probe 0 / 504 A Direct-path probe 3 / 126 (about 2.4%) A STS control probe 19 / 504 (about 3.8%) B: 2026-11-19 16:34 to 11-20 10:21 (17.8 h) Dead-man probe (through GA) 0 / 1068 B WireGuard tunnel probe (through GA) 0 / 1068 B Direct-path probe 111 / 4272 (about 2.6%) B STS control probe 83 / 4272 (about 1.9%) Between 14:10 on 11-19 and 09:50 on 11-20, the path alert fired 12 times. Each time, the probes going through GA had zero failures: the direct path kept dropping, and the GA path never dropped once. Latency at p50 and p95 Latency collected from 14:10 on 11-19 onward: Path TCP connect p50 Total response p50 Total response p95 Through GA 0.004 s 0.91 s 1.01 s Direct path 0.28 s 1.18 s 2.82 s The gap at p95 is wider than the gap at p50. The direct path has a long tail of slow responses, while on the GA path p50 and p95 sit almost together. For the WireGuard tunnel probe (an HTTP request through the tunnel to an internal ALB), total response p50 went from 0.63 seconds to 0.50 seconds and connect time from 0.29 seconds to 0.23 seconds. Here the TCP connection runs inside the tunnel all the way to Frankfurt, so connect time does not fall to domestic-edge levels; it shrinks only by the stretch that moved onto the AWS backbone. 7. Moving the WireGuard Tunnel onto GA A UDP listener and an endpoint that is always UNHEALTHY On 2026-11-19 we also moved the WireGuard tunnel between the office and AWS onto GA. We created a UDP listener in front of the WireGuard gateway EC2 instance on the AWS side, set client affinity to SOURCE_IP, with client IP preservation on (it is always on for an EC2 endpoint). SOURCE_IP picks the endpoint from two values, the source IP and the destination IP, so packets from the same office always reach the same endpoint. For an EC2 endpoint behind a UDP listener, GA sends a TCP health check to the listener port. The WireGuard gateway runs no TCP server on that port, so the endpoint always shows as UNHEALTHY. When no endpoint is healthy, GA sends traffic to all endpoints (fail open). With the gateway EC2 instance as the only endpoint in this setup, traffic still reaches it, so we left the UNHEALTHY status as it was. In the office WireGuard config, Endpoint now points at a GA static IP and PersistentKeepalive is 15 seconds. GA’s UDP idle timeout is 30 seconds and cannot be changed, so packets have to go out more often than that to keep the connection state on the GA side alive. The next section explains why ListenPort also changed in the config below. [Interface] ListenPort = &lt;new port&gt; [Peer] Endpoint = &lt;GA static IP&gt;:&lt;WireGuard port&gt; PersistentKeepalive = 15 WireGuard roaming pulls the tunnel back to the direct path At first we changed only Endpoint to the GA static IP, and the connection soon went back to the original direct path to the EIP. The cause is WireGuard roaming: on both sides, WireGuard updates the peer’s address (its endpoint) to wherever the most recent authenticated packet came from. The office’s source port had not changed, so the AWS-side gateway kept replying to the address of the existing direct-path session. The office WireGuard received those replies and updated the peer address back to the EIP. The Endpoint in the config file is only a starting value, and this is how it gets overwritten. Once the office-side ListenPort changed as well, the new source port no longer matched the existing session, and the connection came up through GA alone. The AWS-side WireGuard follows the address of incoming packets, so nothing in its config changed. 8. AWS-to-Office Traffic That GA Cannot Reroute No-response errors from the CI runners On 2026-11-20 one remaining problem surfaced. The CI runners in the Frankfurt Region EKS cluster were reaching the office GitLab over the public internet. That route went through the office’s dynamic DNS address and port forwarding on the office router, so the AWS-to-office direction crossed the same overseas transit path. GA is a service that sits in front of AWS endpoints. It does nothing for traffic that starts inside AWS and leaves for a destination outside AWS. The evidence was in the runner metric gitlab_runner_api_request_statuses_total. In the 18 hours after the tunnel moved to GA, it recorded 42 API requests with status -1 (no response), at times that matched the windows in which the path alert fired. The runner alert, which needs 15 minutes of sustained failure, never fired once, because each drop was shorter than 15 minutes. Three changes to send runner traffic through the tunnel The fix was to point the runners at GitLab’s internal office address (&lt;GitLab internal address&gt;), so runner traffic goes through the WireGuard tunnel, which now rides GA. Changing the address alone did not work; three places had to change. Where Before Change AWS gateway security group No rule allowing TCP 80 from &lt;VPC CIDR&gt; (only replies to connections the office started got through) Allow inbound TCP 80 from &lt;VPC CIDR&gt; Office VPN host FORWARD Policy DROP; only connections the office started, and their replies, allowed Allow only VPC to GitLab:80 Office VPN host NAT None SNAT for that flow An inbound security group rule cannot match on the destination. So the AWS side allows traffic by source and port only, and the office-side FORWARD rule narrows the destination down to GitLab alone. SNAT is there for the return path. Without it, packets reach GitLab still carrying their VPC source address, and GitLab sends replies to that address through its default gateway, the office router. Requests and replies then travel different routes, an asymmetric path, and the router, which never saw the SYN for that connection, may drop the replies. Rewriting the source to the VPN host’s address brings the replies straight back to the VPN host. The rules went into the wg-quick config of both office VPN hosts (active/standby) as PostUp lines. %i is replaced with the tunnel interface name, and the matching PostDown lines remove the same rules. PostUp = iptables -I FORWARD -i %i -s &lt;VPC CIDR&gt; -d &lt;GitLab internal address&gt;/32 -p tcp --dport 80 -j ACCEPT PostUp = iptables -t nat -A POSTROUTING -s &lt;VPC CIDR&gt; -d &lt;GitLab internal address&gt;/32 -p tcp --dport 80 -j MASQUERADE On the VPN host, conntrack reverses the SNAT on GitLab’s reply, which then leaves through the tunnel interface. The existing rule that allows traffic from the office LAN into the tunnel (-s &lt;office LAN&gt; -o &lt;tunnel interface&gt; -j ACCEPT) lets that reply through. Three requests to the new address from inside a runner Pod all returned HTTP 200, and the runner passed GitLab verification (Verifying runner) again on startup. What the first path alert window after the switch showed In the roughly 75 hours after runner traffic moved into the tunnel (2026-11-20 11:08 to 2026-11-23 14:18 KST), the path alert fired once, from 2026-11-21 02:49 to 03:06 KST. During that alert window, the runners completed all 720 API requests successfully and recorded zero status=\"-1\" (no response) errors, in contrast to the 42 errors seen in the 18 hours before the switch. This measurement covers only that alert window. Because the sample so far is just a single alert, we will keep watching how the runners behave during future path alerts. 9. Cost and Terraform Gotchas Pricing at the time of writing Pricing checked through the AWS Pricing API on 2026-11-19: Fixed fee: $0.025 per hour, about $18.25 a month Data transfer premium: charged only in the dominant direction of traffic between Korea and Europe; in this setup, the rate for that direction is $0.035/GB With only the ALB behind GA, the measured traffic, scaled to a month, came to under 3 GB, so at that point the fixed fee was effectively the whole cost. The WireGuard tunnel traffic now goes through GA as well, and so does the CI traffic since the runners moved, so the data transfer premium grows accordingly. Four things Terraform tripped on Before you apply The GA API exists only in us-west-2. Even with the endpoint in Frankfurt, GA resources have to be created through a us-west-2 provider alias. The ALB is managed by the AWS Load Balancer Controller, so Terraform does not create it; data \"aws_lb\" looks it up by name to get its ARN. With client IP preservation on, GA creates a security group named GlobalAccelerator in the VPC. Terraform did not create it, so destroy does not remove it. If it is left behind, deleting the VPC can fail with DependencyViolation, so check for it first if you plan to delete the VPC too. Creating the endpoint group took about 7 minutes. Even if apply looks stuck, wait it out. provider \"aws\" { alias = \"ga\" region = \"us-west-2\" } data \"aws_lb\" \"service\" { name = \"&lt;ALB name&gt;\" } resource \"aws_globalaccelerator_endpoint_group\" \"eu\" { provider = aws.ga listener_arn = aws_globalaccelerator_listener.tcp.arn endpoint_group_region = \"eu-central-1\" endpoint_configuration { endpoint_id = data.aws_lb.service.arn client_ip_preservation_enabled = true } } The point of this code is that data \"aws_lb\" is looked up with the default provider (the Frankfurt Region), while only the endpoint group is created through the us-west-2 alias. The accelerator and listener resources are left out. Conclusion These drops came from neither the services, nor AWS, nor the office equipment, but from the domestic ISP’s overseas transit path. The egress_path label and an STS control probe unrelated to the services separated service failures from path failures, and the 15-second comparison and traceroute narrowed the cause down to the overseas transit path to Europe. Global Accelerator was the way to pull traffic onto the AWS backbone before it reached that path. We left the service domain’s direct path in place and started with a comparison probe, and over the 17.8-hour comparison window from 2026-11-19 to 11-20 the probes going through GA had zero failures. The monitoring probes and the WireGuard tunnel were already going through GA during that window; the CI runner traffic moved afterwards. The WireGuard tunnel could move because GA supports UDP, but changing only Endpoint lets roaming pull it back to the direct path, so ListenPort had to change as well. There is also a direction GA cannot reroute. GA plays no part in traffic leaving AWS for somewhere outside it, so the CI runner traffic was routed into the tunnel that rides GA. In the roughly 75 hours after the switch, the path alert fired once, and the runners had zero no-response errors during that alert. Because the sample is still just one alert, we will keep watching the runners. If you see similar symptoms, start by working out which direction and which stretch of the path is dropping. References AWS CDN Complete Analysis - CloudFront vs Global Accelerator How AWS Global Accelerator works Preserve client IP addresses in AWS Global Accelerator Ensure health check access for your accelerator How client affinity works in Global Accelerator AWS Global Accelerator API Reference AWS Global Accelerator pricing Terraform: aws_globalaccelerator_endpoint_group Terraform: aws_lb data source Prometheus: Alerting rules Alertmanager: Configuration prometheus/blackbox_exporter WireGuard: fast, modern, secure VPN tunnel wg(8) - Linux manual page",
+            "wordCount": 4140,
+            "inLanguage": "en",
+            "datePublished": "2026-12-16T00:00:00+00:00",
+            "author": {
+    "@type": "Person",
+    "@id": "https://somaz.blog/authors/somaz/#person",
+    "name": "Somaz",
+    "image": "https://somaz.blog/assets/img/uploads/profile-400.jpg",
+    "jobTitle": "DevOps Engineer",
+    "url": "https://somaz.blog/authors/somaz/",
+    "sameAs": ["https://github.com/somaz94","https://www.linkedin.com/in/somaz","https://somaz.tistory.com"]
+}
+,
+            "publisher": { "@id": "https://somaz.blog/#organization" },
+            "articleSection": "Network",
+            "keywords": ["global-accelerator","wireguard","packet-loss","aws","alb","blackbox-exporter","traceroute","networking","troubleshooting","terraform","cloudfront"]
+        }
+        </script>
+    </body>
+</html>
